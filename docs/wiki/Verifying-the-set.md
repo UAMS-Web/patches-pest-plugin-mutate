@@ -1,6 +1,6 @@
 Written against v1.5.0.
 
-The set is verified by applying the 16 patches in order to the `v5.0.2` tag of `pestphp/pest-plugin-mutate` with `git apply`, then driving the patched code.
+The set is verified by applying the 17 patches in order to the `v5.0.2` tag of `pestphp/pest-plugin-mutate` with `git apply`, then driving the patched code.
 
 ## What runs, and where
 
@@ -26,11 +26,13 @@ The set is verified by applying the 16 patches in order to the `v5.0.2` tag of `
 - **`tests/activation.php`** loads the patched `src/Autoload.php` with no mutation variables set (the wrapper must not start and the source file reads unchanged), then with them set (the wrapper starts and the source file reads as the replacement), then a second time (it must not start a second wrapper). With `SKIP_PATCH=pest-plugin-mutate-isolated-process-activation.patch` it fails for the missing file.
 - **`tests/unreadable.php`** checks what the stat family reports for a mode-`000` file, a missing path, a dangling symlink and the source file, with no wrapper and with the mutation stream wrapper started. With the wrapper, `is_file()` and `file_exists()` must report the unreadable file present, as they do without it; a missing path must report absent, calling no error handler for an existence check and one, unsilenced, for `stat()` or `lstat()`; `is_link()` must report the dangling symlink; and including the source file must load the override. With `SKIP_PATCH=pest-plugin-mutate-url-stat-unreadable.patch` the unreadable file reports absent and the check fails. Where mode `000` does not stop a read (as root, or on Windows) the unreadable rows are skipped, and fail when `CI` is set.
 
+- **`tests/coverage-report.php`** runs `pest --mutate` on a small project (one class, with a mutant a test kills, one it does not, and one nothing calls) through `vendor/bin/pest`, against a coverage report produced from the same project. A run given the report (`PEST_MUTATE_COVERAGE_REPORT`) must not run the suite (a test appends to a file each time the suite runs outside a mutant child), must leave the report byte-identical, and must print the same mutants, results and ids as a run that produced its own report; it must do the same for a second run and for a path relative to the working directory. A run given none must run the suite and remove the report it wrote. A report that does not exist, does not parse or does not return a report must fail the run and name its path. It also reads `PEST_MUTATE_SUITE_SECONDS` (a number above zero is taken, anything else is ignored). With `SKIP_PATCH=pest-plugin-mutate-coverage-report.patch` the check fails for the missing `Mutate::coverageReport()`. Producing a report needs a coverage driver (pcov or Xdebug): without one the project cases are skipped, and fail when `CI` is set.
+
 The other nine patches are checked for applying only.
 
 ## A check by hand
 
-After the 16 patches are applied in order, applying `pest-plugin-mutate-windows-filter-length.patch` a second time must fail. `tests/check.sh` does not run this; it applies each patch once.
+After the 17 patches are applied in order, applying `pest-plugin-mutate-windows-filter-length.patch` a second time must fail. `tests/check.sh` does not run this; it applies each patch once.
 
 ## What this means for a consumer
 
