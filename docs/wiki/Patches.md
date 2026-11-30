@@ -2,7 +2,7 @@ Written against v1.5.0.
 
 The patches are applied in the order they appear under `extra.patches` in `composer.json`, which is the order below. A later patch is cut against the output of the earlier ones, so none is reordered without re-cutting those after it. Every patch is written against `pestphp/pest-plugin-mutate` `5.0.2`, and every one is temporary: it retires once a fixed upstream release ships (see [Adding or retiring a patch](Adding-or-retiring-a-patch.md)).
 
-There are 16 patches. Each file is under `patches/` in this repository, and the paths it changes are under `src/` in `pestphp/pest-plugin-mutate`.
+There are 17 patches. Each file is under `patches/` in this repository, and the paths it changes are under `src/` in `pestphp/pest-plugin-mutate`.
 
 Each entry names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists.
 
@@ -24,6 +24,7 @@ Each entry names the ticket that tracks the upstream fix, or the consumer ticket
 | 14 | `pest-plugin-mutate-mutant-timeout-retry.patch` | `MutationTest.php` | [`UAMS-Web/patches-pest-plugin-mutate#30`](https://github.com/UAMS-Web/patches-pest-plugin-mutate/issues/30) |
 | 15 | `pest-plugin-mutate-url-stat-unreadable.patch` | `Support/StreamWrapper.php` | [`UAMS-Web/patches-pest-plugin-mutate#52`](https://github.com/UAMS-Web/patches-pest-plugin-mutate/issues/52) |
 | 16 | `pest-plugin-mutate-isolated-process-activation.patch` | `Autoload.php`, `Plugins/Mutate.php` | [`UAMS-Web/UAMSWP-Logo-List#82`](https://github.com/UAMS-Web/UAMSWP-Logo-List/issues/82), and in this repository [`#92`](https://github.com/UAMS-Web/patches-pest-plugin-mutate/issues/92) |
+| 17 | `pest-plugin-mutate-coverage-report.patch` | `Plugins/Mutate.php`, `Tester/MutationTestRunner.php` | [`UAMS-Web/patches-pest-plugin-mutate#138`](https://github.com/UAMS-Web/patches-pest-plugin-mutate/issues/138) |
 
 ## What each patch does
 
@@ -43,5 +44,6 @@ Each entry names the ticket that tracks the upstream fix, or the consumer ticket
 14. **Mutant timeout retry.** Runs a mutant child again when it times out once, and scores a timeout only when the second attempt times out too and a third run without the mutation finishes inside the limit. A mutant that a slow covering test file overruns is scored untested, so a transient slowdown cannot keep `--min=100` out of reach and a slow file cannot score a mutant caught.
 15. **Unreadable files in `url_stat()`.** Reports an existing file that cannot be read as present from the mutation stream wrapper's `url_stat()`, as the plain `file://` handler does, so code that reads it behind an `is_file()` or `file_exists()` check reaches the read in a mutant child. A missing path is still reported absent.
 16. **Isolated-process activation.** Starts the mutation stream wrapper from `src/Autoload.php` in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, and guards `Mutate::boot()` with a constant so the wrapper starts once. A consumer loads `src/Autoload.php` through its own `autoload.files`; `Mutate::boot()` still starts the wrapper where it is not listed. Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own.
+17. **Coverage report.** Lets a `--mutate` run load a coverage report that already exists instead of running the whole suite to produce one. A run started with `PEST_MUTATE_COVERAGE_REPORT=<path>` loads that file (a PHP report as `--coverage-php` writes it; a relative path is read from the working directory), loads the test files without running a test, maps covered lines to tests from the report, and leaves the report where it is, so any number of runs can load the same one. Such a run needs no coverage driver. The run's own `--filter` and `--coverage*` options are dropped from the run that loads the test files, since a second `--filter` is refused and a `--coverage-php` naming the report would write an empty one over it. A report that does not exist, or that cannot be loaded, fails the run with a message naming the path. The suite's duration sizes each mutant child's time limit, and a run that skips the suite does not measure it: `PEST_MUTATE_SUITE_SECONDS=<seconds>` gives the serial duration, and without it the limit is sized from the few seconds the run spent loading the test files. A run with neither variable behaves as `5.0.2` does: it runs the suite under coverage and removes its own report. A report is not checked against the source or the tests, so one produced from other code scores against that code's coverage.
 
 Related: [Verifying the set](Verifying-the-set.md), [Versioning](Versioning.md), [Adding or retiring a patch](Adding-or-retiring-a-patch.md).
