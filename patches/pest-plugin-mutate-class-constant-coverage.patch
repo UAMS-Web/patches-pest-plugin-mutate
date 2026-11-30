@@ -1,5 +1,5 @@
 diff --git a/src/Mutation.php b/src/Mutation.php
-index c81b588..29e6c67 100644
+index e822b80..66c5d04 100644
 --- a/src/Mutation.php
 +++ b/src/Mutation.php
 @@ -8,6 +8,8 @@ use Pest\Exceptions\ShouldNotHappen;
@@ -27,10 +27,10 @@ index c81b588..29e6c67 100644
 +        $coverageStartLine = null;
 +        $coverageEndLine = null;
  
-         if (
-             $originalNode->getAttribute('parent') instanceof Param &&
-@@ -66,6 +72,21 @@ class Mutation
-             $endLine = $originalNode->getAttribute('parent')->getAttribute('parent')->getEndLine();
+         // Use the function or method body when selecting tests for a mutated parameter default. The default can be a bare
+         // literal or an expression around it (`-5`, `[1, 2]`, `3 + 1`), so walk up from the node to the parameter that holds it.
+@@ -76,6 +82,21 @@ class Mutation
+             $endLine = $ancestor->getAttribute('parent')->getEndLine();
          }
  
 +        // Constant initializers have no executable coverage lines. Look the covering
@@ -51,7 +51,7 @@ index c81b588..29e6c67 100644
          $id = hash('xxh3', $file->getRealPath().$mutator.$modifiedSource);
  
          return new self(
-@@ -76,6 +97,8 @@ class Mutation
+@@ -86,6 +107,8 @@ class Mutation
              $endLine,
              self::diff($newlyRenderedOriginalSource, $modifiedSource),
              $modifiedSourcePath,
@@ -60,7 +60,7 @@ index c81b588..29e6c67 100644
          );
      }
  
-@@ -180,6 +203,8 @@ class Mutation
+@@ -190,6 +213,8 @@ class Mutation
              'end_line' => $this->endLine,
              'diff' => $this->diff,
              'modified_source_path' => $this->modifiedSourcePath,
@@ -69,7 +69,7 @@ index c81b588..29e6c67 100644
          ];
      }
  
-@@ -195,5 +220,7 @@ class Mutation
+@@ -205,5 +230,7 @@ class Mutation
          $this->endLine = $data['end_line'];
          $this->diff = $data['diff'];
          $this->modifiedSourcePath = $data['modified_source_path'];
@@ -78,7 +78,7 @@ index c81b588..29e6c67 100644
      }
  }
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index 35f4e8c..094aa4c 100644
+index f7969cb..fa05eca 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
 @@ -81,7 +81,7 @@ class MutationTest
