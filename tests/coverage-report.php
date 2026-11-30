@@ -42,12 +42,21 @@ $setEnv($report, 'tests/no-such-report.php');
 $check('a path that does not exist is returned as written', Mutate::coverageReport() === 'tests/no-such-report.php');
 $setEnv($report, null);
 
-foreach ([[null, null], ['', null], ['abc', null], ['0', null], ['-3', null], ['12.5', 12.5], ['90', 90.0]] as [$given, $want]) {
+foreach ([[null, null], ['', null], ['abc', null], ['0', null], ['-3', null], ['1e400', null], ['12.5', 12.5], ['90', 90.0]] as [$given, $want]) {
     $setEnv($seconds, $given);
     $got = Mutate::suiteSeconds();
     $check(sprintf('suite seconds %s read as %s', var_export($given, true), var_export($want, true)), $got === $want, 'got '.var_export($got, true));
 }
+
+// A parallel run records the time its workers took, and the mutant time limit multiplies it by the
+// process count, so a skipped run records the serial seconds divided by that count.
+$setEnv($seconds, '60');
+foreach ([[1, 60.0], [4, 15.0], [0, 60.0]] as [$processes, $want]) {
+    $got = Mutate::skippedSuiteDuration($processes);
+    $check(sprintf('60 serial seconds are recorded as %s for %d process(es)', var_export($want, true), $processes), $got === $want, 'got '.var_export($got, true));
+}
 $setEnv($seconds, null);
+$check('no duration is recorded when none was given', Mutate::skippedSuiteDuration(4) === null);
 
 // The rest runs pest, and a report is produced only by a run that collects coverage.
 if (! extension_loaded('pcov') && ! extension_loaded('xdebug')) {
@@ -191,6 +200,15 @@ try {
     [, $again] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => 'report.php', 'PEST_MUTATE_SUITE_SECONDS' => '30']);
     $check('the same report serves a second run, named relative to the working directory', $scored($again) === $scored($own) && is_file($reportFile) && $suiteRuns() === $before, implode("\n", $scored($again))."\n".$again);
 
+    // 4b. The run's own --filter (either form) and --coverage options reach neither the run that loads
+    // the test files nor the report: a second --filter is refused, and --coverage-php naming the
+    // report would write an empty one over it.
+    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage']] as $extra) {
+        [$status, $out] = $pest(['--mutate', '--path=src', ...$extra], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile, 'PEST_MUTATE_SUITE_SECONDS' => '30']);
+        $check('a run given a report and '.implode(' ', $extra).' scores the same mutants', $scored($out) === $scored($own) && $status === $ownStatus, 'exit '.var_export($status, true)."\n".$out);
+        $check('a run given a report and '.implode(' ', $extra).' leaves the report unchanged', is_file($reportFile) && hash_file('sha256', $reportFile) === $hash);
+    }
+
     // 5. A report that does not exist fails the run, naming the path.
     $missing = $dir.'/missing.php';
     [$status, $out] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => $missing]);
@@ -198,15 +216,25 @@ try {
     $check('a report that does not exist is named in the message', $named($out, $missing), $out);
 
     // 6. A report that cannot be loaded fails the run, naming the path, and is not removed.
-    foreach (['does not parse' => "<?php\nthis is not php\n", 'is not a report' => "<?php\nreturn 1;\n"] as $why => $contents) {
+    $unloadable = [
+        'does not parse' => "<?php\nthis is not php\n",
+        'is not a report' => "<?php\nreturn 1;\n",
+        'holds no coverage data' => "<?php\nreturn ['basePath' => 'x', 'codeCoverage' => 1];\n",
+    ];
+    foreach ($unloadable as $why => $contents) {
         $broken = $dir.'/broken.php';
         file_put_contents($broken, $contents);
         [$status, $out] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => $broken]);
         $check('a report that '.$why.' fails the run', $status !== 0 && $scored($out) === [], 'exit '.var_export($status, true)."\n".$out);
         $check('a report that '.$why.' is named in the message and kept', $named($out, $broken) && is_file($broken), $out);
     }
+
+    // 7. A directory is not a report.
+    mkdir($dir.'/a-directory');
+    [$status, $out] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => $dir.'/a-directory']);
+    $check('a directory fails the run, naming the path', $status !== 0 && $scored($out) === [] && $named($out, $dir.'/a-directory'), 'exit '.var_export($status, true)."\n".$out);
 } finally {
-    $remove = static function (string $path) use (&$remove): void {
+    $remove =static function (string $path) use (&$remove): void {
         if (is_dir($path) && ! is_link($path)) {
             foreach (array_diff((array) scandir($path), ['.', '..']) as $entry) {
                 $remove($path.'/'.$entry);

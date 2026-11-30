@@ -1,5 +1,5 @@
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index ff90c78..28fa4f2 100644
+index ff90c78..3548d66 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
 @@ -58,6 +58,12 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
@@ -23,7 +23,7 @@ index ff90c78..28fa4f2 100644
 +        $report = self::coverageReport();
 +
 +        if ($report !== null && ! is_file($report)) {
-+            throw new InvalidOption('The coverage report '.$report.' (from '.self::ENV_COVERAGE_REPORT.') does not exist, aborting mutation testing.');
++            throw new InvalidOption('The coverage report '.$report.' (from '.self::ENV_COVERAGE_REPORT.') is not a file that exists, aborting mutation testing.');
 +        }
 +
 +        if ($report === null && ! Coverage::isAvailable() && ! isset($_SERVER['PEST_PLUGIN_INTERNAL_TEST_SUITE'])) {
@@ -41,7 +41,7 @@ index ff90c78..28fa4f2 100644
              $mutationTestRunner->doNotDisableCodeCoverage();
          } else {
              $arguments[] = '--coverage-php='.Coverage::getPath();
-@@ -144,9 +158,44 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -144,9 +158,92 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $mutationTestRunner->setOriginalArguments($arguments);
          $mutationTestRunner->setStartTime(microtime(true));
  
@@ -49,6 +49,9 @@ index ff90c78..28fa4f2 100644
 +            // Load the test files, so what they declare reaches the configuration, and run none of
 +            // them: a filter nothing matches, which a suite that fails on an empty run must still
 +            // pass. Added after the original arguments are stored, so no mutant child inherits it.
++            // The run's own --filter would be a second one, and its --coverage options would write
++            // a report over the one it was given, so neither reaches the run that loads the files.
++            $arguments = self::withoutFilterAndCoverage($arguments);
 +            $arguments[] = '--filter='.self::NO_TEST_FILTER;
 +            $arguments[] = '--do-not-fail-on-empty-test-suite';
 +        }
@@ -80,14 +83,59 @@ index ff90c78..28fa4f2 100644
 +    {
 +        $seconds = getenv(self::ENV_SUITE_SECONDS);
 +
-+        return $seconds !== false && is_numeric($seconds) && (float) $seconds > 0 ? (float) $seconds : null;
++        return $seconds !== false && is_numeric($seconds) && is_finite((float) $seconds) && (float) $seconds > 0 ? (float) $seconds : null;
++    }
++
++    /**
++     * The initial suite duration to record for a run that skips the suite: the serial seconds it
++     * was told, divided by its process count. A parallel run records the time N workers took, and
++     * the mutant time limit multiplies that by N to get back to the serial work, so the figure
++     * given here is divided first and the limit comes out the same for any process count.
++     */
++    public static function skippedSuiteDuration(int $processes): ?float
++    {
++        $seconds = self::suiteSeconds();
++
++        return $seconds === null ? null : $seconds / max(1, $processes);
++    }
++
++    /**
++     * @param  array<int, string>  $arguments
++     * @return array<int, string>
++     */
++    private static function withoutFilterAndCoverage(array $arguments): array
++    {
++        $kept = [];
++        $skipValue = false;
++
++        foreach ($arguments as $argument) {
++            if ($skipValue) {
++                $skipValue = false;
++
++                continue;
++            }
++
++            if ($argument === '--filter') {
++                $skipValue = true;
++
++                continue;
++            }
++
++            if (str_starts_with($argument, '--filter=') || str_starts_with($argument, '--coverage')) {
++                continue;
++            }
++
++            $kept[] = $argument;
++        }
++
++        return $kept;
 +    }
 +
      public function addOutput(int $exitCode): int
      {
          /** @var MutationTestRunner $mutationTestRunner */
 diff --git a/src/Tester/MutationTestRunner.php b/src/Tester/MutationTestRunner.php
-index 1256635..143b801 100644
+index 1256635..8670e25 100644
 --- a/src/Tester/MutationTestRunner.php
 +++ b/src/Tester/MutationTestRunner.php
 @@ -123,12 +123,21 @@ class MutationTestRunner implements MutationTestRunnerContract
@@ -99,7 +147,7 @@ index 1256635..143b801 100644
 +
          Container::getInstance()->get(TelemetryRepository::class)->initialTestSuiteDuration( // @phpstan-ignore-line
 -            microtime(true) - $this->startTime
-+            ($selectedReport !== null ? Mutate::suiteSeconds() : null) ?? microtime(true) - $this->startTime
++            ($selectedReport !== null ? Mutate::skippedSuiteDuration($this->getConfiguration()->processes) : null) ?? microtime(true) - $this->startTime
          );
  
 -        if (! Coverage::isAvailable() || ! file_exists($reportPath = Coverage::getPath())) {
@@ -110,7 +158,7 @@ index 1256635..143b801 100644
 +            Container::getInstance()->get(Printer::class)->reportError( // @phpstan-ignore-line
 +                $selectedReport === null
 +                    ? 'No coverage report found, aborting mutation testing.'
-+                    : 'The coverage report '.$reportPath.' does not exist, aborting mutation testing.'
++                    : 'The coverage report '.$reportPath.' is not a file that exists, aborting mutation testing.'
 +            );
  
              return 1;
@@ -125,7 +173,7 @@ index 1256635..143b801 100644
 +            /** @var CodeCoverage|array{basePath: string, codeCoverage: ProcessedCodeCoverageData} $loadedCoverage */
 +            $loadedCoverage = require $reportPath;
 +
-+            if ($selectedReport !== null && ! $loadedCoverage instanceof CodeCoverage && ! (is_array($loadedCoverage) && isset($loadedCoverage['codeCoverage'], $loadedCoverage['basePath']))) {
++            if ($selectedReport !== null && ! $loadedCoverage instanceof CodeCoverage && ! (is_array($loadedCoverage) && ($loadedCoverage['codeCoverage'] ?? null) instanceof ProcessedCodeCoverageData && is_string($loadedCoverage['basePath'] ?? null))) {
 +                throw new \UnexpectedValueException('it does not return a coverage report');
 +            }
 +        } catch (\Throwable $throwable) {
