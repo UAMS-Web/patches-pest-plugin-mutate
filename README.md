@@ -39,14 +39,34 @@ Applied in this order, which is the order in `composer.json`. A later patch is c
 - **`pest-plugin-mutate-function-defaults.patch`**: Select tests for a mutated function, method, closure or arrow function parameter default, whether a bare literal or one inside a negation, array or arithmetic expression, so it is not scored without a test running the function (temporary; see UAMS-Web/uams-2020#673)
 - **`pest-plugin-mutate-no-test-check.patch`**: Reject a test report that ran no tests unless the child crashed after printing a failed test, after PHPUnit named the test a fatal error ended, after a fatal error named the mutated file (code that does not compile), after PHP's time limit ended it, after the hard memory limit ended it, after Windows reported a stack overflow (exit -1073741571), or after the code's own exit ended it while a test was running (PHPUnit's events log shows a test prepared and not finished), so a child that ran no test cannot be scored killed and a crashing mutant does not abort the run, and drop the run's own `--log-junit` from each child, which Pest refuses beside the child's own (temporary; see UAMS-Web/UAMSWP-Logo-List#82, UAMS-Web/patches-pest-plugin-mutate#27, #34, #40, #41, #45, #58, #60, #64)
 - **`pest-plugin-mutate-class-constant-coverage.patch`**: Map a class constant mutant to the tests covering its containing class, and generate it under `--covered-only` when any line of that class is covered, since a constant initializer has no executable coverage line (temporary; see UAMS-Web/patches-pest-plugin-mutate#47)
+  It maps a mutant inside a constant's initializer in a class, interface, trait or enum only. Class constant visibility mutants (`ConstantPublicToProtected`, `ConstantProtectedToPrivate`), enum case values and global `const` declarations are not mapped and stay uncovered. A constant mutant prints its own line; only the lookup of covering tests uses the whole class. The patch is cut against the output of `pest-plugin-mutate-function-defaults.patch` and does not apply to stock alone. Clear `vendor/pestphp/pest-plugin-mutate/.temp/pest-mutate-cache` after adopting or retiring a patch that changes which mutants are generated, because the cache key does not record the patches.
 - **`pest-plugin-mutate-ignore-annotated-statement.patch`**: Skip a node whose own comment carries a matching @pest-mutate-ignore marker, including when the traverser still leaves that node (temporary)
 - **`pest-plugin-mutate-mutant-timeout.patch`**: Size a mutant child's time limit from the serial work the initial suite stands for, so a --parallel run cannot score a mutant a timeout that no test caused (temporary; see UAMS-Web/patches-pest-plugin-mutate#2)
 - **`pest-plugin-mutate-stream-wrapper-patchwork.patch`**: Keep Patchwork in front of the mutation stream wrapper after a pass-through read, so a function a test mocks is still redefined in a mutant child that logs to junit (temporary; see UAMS-Web/patches-pest-plugin-mutate#31)
 - **`pest-plugin-mutate-mutant-timeout-retry.patch`**: Run a mutant child again when it times out once, and score a timeout only when the second attempt times out too and a third run without the mutation finishes inside the limit; a mutant that a slow covering test file overruns is scored untested, so a transient slowdown cannot keep --min=100 out of reach and a slow file cannot score a mutant caught (temporary; see UAMS-Web/patches-pest-plugin-mutate#30, #56)
 - **`pest-plugin-mutate-url-stat-unreadable.patch`**: Report an existing file that cannot be read as present from the mutation stream wrapper's url_stat(), so code that reads it behind an is_file() or file_exists() check reaches the read in a mutant child (temporary; see UAMS-Web/patches-pest-plugin-mutate#52)
 - **`pest-plugin-mutate-isolated-process-activation.patch`**: Start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, so an isolated test sees the mutated source (temporary; see UAMS-Web/UAMSWP-Logo-List#82). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own
+- **`pest-plugin-mutate-coverage-report.patch`**: Let a mutation run load the coverage report named by PEST_MUTATE_COVERAGE_REPORT instead of running the whole suite to produce one, and leave that report in place so another run can load it; a report that does not exist or cannot be loaded fails the run naming its path, and PEST_MUTATE_SUITE_SECONDS gives the mutant time limit the suite duration the skipped run did not measure (temporary; see UAMS-Web/patches-pest-plugin-mutate#138)
 
 Each description names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists. The text after each file name is the key `composer.json` lists the patch under, character for character; `node scripts/check-patch-descriptions.mjs` fails when the two differ, and the `Patches` workflow runs it.
+
+## Mutating from an existing coverage report
+
+A `--mutate` run starts with a full run of the selected suite under coverage, then generates mutants. With `pest-plugin-mutate-coverage-report.patch`, a run that names a coverage report skips that run:
+
+```bash
+# once, wherever the suite can run: write the report
+vendor/bin/pest --coverage-php=coverage.php
+
+# in each run that mutates: load it instead of running the suite
+PEST_MUTATE_COVERAGE_REPORT=coverage.php PEST_MUTATE_SUITE_SECONDS=600 vendor/bin/pest --mutate --path=src
+```
+
+- `PEST_MUTATE_COVERAGE_REPORT` is the path of a PHP report as `--coverage-php` writes it. A relative path is read from the working directory. The run loads the test files without running a test, scores mutants from the report, and leaves the file where it is, so any number of runs can load the same one. It needs no coverage driver. The run's own `--filter` and `--coverage*` options are dropped from the run that loads the test files, since a second `--filter` is refused and a `--coverage-php` naming the report would write an empty one over it.
+- A report that does not exist, or cannot be loaded, fails the run with a message naming its path.
+- `PEST_MUTATE_SUITE_SECONDS` is how long the suite takes run serially. The plugin sizes each mutant child's time limit from the initial run's duration, and a run that skips the suite has none; without this variable the limit is sized from the few seconds spent loading the test files.
+- The report is not checked against the source or the tests. Produce it from the same code the run mutates.
+- With `PEST_MUTATE_COVERAGE_REPORT` unset, a run behaves as `5.0.2` does: it runs the suite under coverage and removes its own report.
 
 ## Versioning and verification
 
