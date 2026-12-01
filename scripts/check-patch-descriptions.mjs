@@ -2,13 +2,17 @@
 /**
  * Fail when a patch's description differs between `composer.json` and `README.md`.
  *
- * `composer.json` keys each patch under `extra.patches` by its description, and the
- * README lists the same description after the patch file name:
+ * `composer.json` lists each patch under `extra.patches` as a `{description, url}` entry in a
+ * JSON array, and the README lists the same description after the patch file name:
  *
  *     - **`pest-plugin-mutate-<name>.patch`**: <description>
  *
  * The two copies are written by hand, so they drift: three of sixteen had by the time
  * this check was added. A patch listed in one file and not the other also fails.
+ *
+ * A patch list given as an object keyed by description fails: Packagist does not serve the
+ * keys of an object in the order a tag's `composer.json` lists them (UAMS-Web/patches-pest-plugin-mutate#141),
+ * and an array is the one shape that keeps the order an application applies the patches in.
  *
  * The check runs its own control first. It reads a synthetic pair that differs in one
  * character and must report exactly one mismatch, so a parser that matches nothing
@@ -26,9 +30,12 @@ const LINE = /^- \*\*`([^`]+\.patch)`\*\*: (.+?)\r?$/;
 export function fromComposer(text) {
     const entries = new Map();
     const patches = JSON.parse(text)?.extra?.patches ?? {};
-    for (const byDescription of Object.values(patches)) {
-        for (const [description, path] of Object.entries(byDescription)) {
-            entries.set(basename(path), description);
+    for (const [pkg, list] of Object.entries(patches)) {
+        if (!Array.isArray(list)) {
+            throw new Error(`extra.patches["${pkg}"] is an object; list it as an array of {description, url} so its order survives Packagist`);
+        }
+        for (const { description, url } of list) {
+            entries.set(basename(url), description);
         }
     }
     return entries;
@@ -58,10 +65,17 @@ export function compare(composer, readme) {
 }
 
 function control() {
-    const composer = JSON.stringify({ extra: { patches: { 'a/b': { 'Same text (temporary)': 'vendor/x/patches/a-one.patch', 'Other text': 'vendor/x/patches/a-two.patch' } } } });
+    const composer = JSON.stringify({ extra: { patches: { 'a/b': [{ description: 'Same text (temporary)', url: 'vendor/x/patches/a-one.patch' }, { description: 'Other text', url: 'vendor/x/patches/a-two.patch' }] } } });
     const readme = '- **`a-one.patch`**: Same text (temporary)\n- **`a-two.patch`**: Other text!\n';
     const problems = compare(fromComposer(composer), fromReadme(readme));
-    return problems.length === 1 && problems[0].startsWith('a-two.patch: descriptions differ');
+    const keyed = JSON.stringify({ extra: { patches: { 'a/b': { 'Same text (temporary)': 'vendor/x/patches/a-one.patch' } } } });
+    let refused = false;
+    try {
+        fromComposer(keyed);
+    } catch {
+        refused = true;
+    }
+    return refused && problems.length === 1 && problems[0].startsWith('a-two.patch: descriptions differ');
 }
 
 if (!control()) {
