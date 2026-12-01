@@ -1,5 +1,5 @@
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index ff90c78..3548d66 100644
+index d573311..c222ebe 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
 @@ -58,6 +58,12 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
@@ -15,7 +15,7 @@ index ff90c78..3548d66 100644
      /**
       * The Kernel bootstrappers.
       *
-@@ -122,7 +128,13 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -141,7 +147,13 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
              $arguments = $this->popArgument('--mutate', $arguments);
          }
  
@@ -30,7 +30,7 @@ index ff90c78..3548d66 100644
              throw new InvalidOption('Mutation testing requires code coverage to be enabled. You can find more about code coverage in the Pest documentation.');
          }
  
-@@ -130,7 +142,9 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -149,7 +161,9 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $this->ensurePrinterIsRegistered();
  
          $coverageRequired = array_filter($arguments, fn (string $argument): bool => str_starts_with($argument, '--coverage')) !== [];
@@ -41,7 +41,7 @@ index ff90c78..3548d66 100644
              $mutationTestRunner->doNotDisableCodeCoverage();
          } else {
              $arguments[] = '--coverage-php='.Coverage::getPath();
-@@ -144,9 +158,92 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -163,9 +177,92 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $mutationTestRunner->setOriginalArguments($arguments);
          $mutationTestRunner->setStartTime(microtime(true));
  
@@ -135,7 +135,7 @@ index ff90c78..3548d66 100644
      {
          /** @var MutationTestRunner $mutationTestRunner */
 diff --git a/src/Tester/MutationTestRunner.php b/src/Tester/MutationTestRunner.php
-index 1256635..8670e25 100644
+index 1256635..9db4d1c 100644
 --- a/src/Tester/MutationTestRunner.php
 +++ b/src/Tester/MutationTestRunner.php
 @@ -123,12 +123,21 @@ class MutationTestRunner implements MutationTestRunnerContract
@@ -147,7 +147,7 @@ index 1256635..8670e25 100644
 +
          Container::getInstance()->get(TelemetryRepository::class)->initialTestSuiteDuration( // @phpstan-ignore-line
 -            microtime(true) - $this->startTime
-+            ($selectedReport !== null ? Mutate::skippedSuiteDuration($this->getConfiguration()->processes) : null) ?? microtime(true) - $this->startTime
++            ($selectedReport !== null ? Mutate::skippedSuiteDuration(\Pest\Mutate\MutationTest::workerCount($this->getConfiguration()->parallel, $this->getConfiguration()->processes, $this->originalArguments)) : null) ?? microtime(true) - $this->startTime
          );
  
 -        if (! Coverage::isAvailable() || ! file_exists($reportPath = Coverage::getPath())) {
