@@ -26,7 +26,7 @@ Patch paths are relative to the consumer's root and start `vendor/uams-web/patch
 
 ## Patches
 
-Applied in this order, which is the order in `composer.json`. A later patch is cut against the output of the earlier ones, so none is reordered without re-cutting those after it.
+Applied in this order, which is the order of the list in `composer.json`, a JSON array so that the order survives Packagist (an object's keys come back in another order there). A later patch is cut against the output of the earlier ones, so none is reordered without re-cutting those after it.
 
 - **`pest-plugin-mutate-mutant-process-launch.patch`**: Launch each mutant child process so a run cannot score every mutant killed without executing one (temporary; see #2322)
 - **`pest-plugin-mutate-annotation-parsing.patch`**: Stop three silent @pest-mutate-ignore parsing defects suppressing nothing or the wrong set (temporary; see #2327)
@@ -48,7 +48,7 @@ Applied in this order, which is the order in `composer.json`. A later patch is c
 - **`pest-plugin-mutate-isolated-process-activation.patch`**: Start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, so an isolated test sees the mutated source (temporary; see UAMS-Web/UAMSWP-Logo-List#82). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own
 - **`pest-plugin-mutate-coverage-report.patch`**: Let a mutation run load the coverage report named by PEST_MUTATE_COVERAGE_REPORT instead of running the whole suite to produce one, and leave that report in place so another run can load it; a report that does not exist or cannot be loaded fails the run naming its path, and PEST_MUTATE_SUITE_SECONDS gives the mutant time limit the suite duration the skipped run did not measure (temporary; see UAMS-Web/patches-pest-plugin-mutate#138)
 
-Each description names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists. The text after each file name is the key `composer.json` lists the patch under, character for character; `node scripts/check-patch-descriptions.mjs` fails when the two differ, and the `Patches` workflow runs it.
+Each description names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists. The text after each file name is the `description` `composer.json` lists the patch with, character for character; `node scripts/check-patch-descriptions.mjs` fails when the two differ, and the `Patches` workflow runs it.
 
 ## Mutating from an existing coverage report
 

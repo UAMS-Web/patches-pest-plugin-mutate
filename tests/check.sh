@@ -26,8 +26,11 @@ version="$(php -r 'echo json_decode(file_get_contents($argv[1]), true)["require"
 echo "upstream pestphp/pest-plugin-mutate $version"
 
 patches="$(php -r '
-foreach (json_decode(file_get_contents($argv[1]), true)["extra"]["patches"]["pestphp/pest-plugin-mutate"] as $p) {
-    echo basename($p), "\n";
+$list = json_decode(file_get_contents($argv[1]), true)["extra"]["patches"]["pestphp/pest-plugin-mutate"];
+// Packagist serves the keys of an object in another order than the tag lists them, so only a list keeps the order.
+if (!array_is_list($list)) { fwrite(STDERR, "extra.patches is an object, not a list\n"); exit(1); }
+foreach ($list as $p) {
+    echo basename($p["url"]), "\n";
 }' "$root/composer.json")"
 
 applied=0
