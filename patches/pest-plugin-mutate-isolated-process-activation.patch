@@ -1,9 +1,9 @@
 diff --git a/src/Autoload.php b/src/Autoload.php
 new file mode 100644
-index 0000000..425d28b
+index 0000000..8748073
 --- /dev/null
 +++ b/src/Autoload.php
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,26 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -15,22 +15,48 @@ index 0000000..425d28b
 +
 +// Composer also runs in isolated PHPUnit children, without Pest's kernel. Mutate::boot() starts
 +// the wrapper too where this file is not loaded, so the constant keeps it to one start.
-+if (getenv(Mutate::ENV_MUTATION_TESTING) !== false && ! defined('PEST_MUTATE_STREAM_WRAPPER_STARTED')) {
-+    StreamWrapper::start(
-+        (string) getenv(Mutate::ENV_MUTATION_TESTING),
-+        (string) getenv(Mutate::ENV_MUTATION_FILE),
-+    );
++//
++// This file runs in every PHP process of a project that lists it under autoload.files, whatever
++// the process is for, so a stale or empty variable must not stop it: it starts the wrapper only
++// when both variables name a file that exists, and does nothing otherwise.
++$mutationSource = getenv(Mutate::ENV_MUTATION_TESTING);
++$mutationReplacement = getenv(Mutate::ENV_MUTATION_FILE);
++
++if (
++    ! defined('PEST_MUTATE_STREAM_WRAPPER_STARTED')
++    && is_string($mutationSource) && is_file($mutationSource)
++    && is_string($mutationReplacement) && is_file($mutationReplacement)
++) {
++    StreamWrapper::start($mutationSource, $mutationReplacement);
 +    define('PEST_MUTATE_STREAM_WRAPPER_STARTED', true);
 +}
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index 8a3ddc1..ff90c78 100644
+index 8a3ddc1..d573311 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
-@@ -80,9 +80,13 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -80,9 +80,32 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
  
      public function boot(): void
      {
--        if (getenv(self::ENV_MUTATION_TESTING) !== false) {
++        // A mutant child is a plain pest process, which has no PHPUNIT_COMPOSER_INSTALL (only
++        // phpunit's own script and a parallel worker define it). PHPUnit builds the code of an
++        // isolated test from it, and without it that code cannot find PHPUnit's classes, so the
++        // test fails ("Class PHPUnit\TextUI\Configuration\Registry not found") and the mutant is
++        // scored killed. PHPUnit's own preload() reads the constant while it starts, and it loads
++        // the whole class map, which redeclares the classes Pest overrides; so it is defined once
++        // the run has started, which is before the first test and after that preload.
+         if (getenv(self::ENV_MUTATION_TESTING) !== false) {
++            \PHPUnit\Event\Facade::instance()->registerSubscriber(new class implements \PHPUnit\Event\TestRunner\ExecutionStartedSubscriber
++            {
++                public function notify(\PHPUnit\Event\TestRunner\ExecutionStarted $event): void
++                {
++                    if (! defined('PHPUNIT_COMPOSER_INSTALL') && is_file($autoload = dirname(__DIR__, 4).'/autoload.php')) {
++                        define('PHPUNIT_COMPOSER_INSTALL', $autoload);
++                    }
++                }
++            });
++        }
++
 +        // src/Autoload.php starts the wrapper first where the consumer loads it (including in
 +        // isolated PHPUnit children). Start it here too, so a consumer that does not list that
 +        // file under autoload still has its mutations applied, and only once.
