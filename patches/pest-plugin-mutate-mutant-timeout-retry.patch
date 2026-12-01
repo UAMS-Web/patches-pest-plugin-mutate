@@ -15,7 +15,7 @@ index 32935b8..607d510 100644
      public function __construct(public readonly Mutation $mutation) {}
  
      public function __destruct()
-@@ -366,6 +372,44 @@ class MutationTest
+@@ -448,10 +454,70 @@ class MutationTest
                  return false;
              }
          } catch (ProcessTimedOutException) {
@@ -25,6 +25,9 @@ index 32935b8..607d510 100644
 +            // UAMS-Web/patches-pest-plugin-mutate#30.
 +            if (! $this->retriedAfterTimeout) {
 +                $this->retriedAfterTimeout = true;
++                // The events file of the attempt that timed out is not the next attempt's: a child that
++                // ends before PHPUnit removes it would otherwise be read as having run a test.
++                @unlink($this->reportPath.'.events');
 +                $this->process = $this->process->restart();
 +
 +                return false;
@@ -38,6 +41,7 @@ index 32935b8..607d510 100644
 +            // See UAMS-Web/patches-pest-plugin-mutate#56.
 +            if (! $this->checkedWithoutMutation) {
 +                $this->checkedWithoutMutation = true;
++                @unlink($this->reportPath.'.events');
 +                $this->process = $this->process->restart(null, [
 +                    Mutate::ENV_MUTATION_TESTING => false,
 +                    Mutate::ENV_MUTATION_FILE => false,
@@ -46,9 +50,11 @@ index 32935b8..607d510 100644
 +                return false;
 +            }
 +
-+            unlink($this->reportPath);
+             unlink($this->reportPath);
+-            $this->updateResult(MutationTestResult::Timeout);
 +            $this->updateResult(MutationTestResult::Untested);
-+
+ 
+-            Facade::instance()->emitter()->mutationTimedOut($this);
 +            Facade::instance()->emitter()->mutationEscaped($this);
 +
 +            $this->finish = microtime(true);
@@ -57,6 +63,28 @@ index 32935b8..607d510 100644
 +        }
 +
 +        if ($this->checkedWithoutMutation) {
-             unlink($this->reportPath);
-             $this->updateResult(MutationTestResult::Timeout);
++            // The run without the mutation shows the mutant caused the overrun only when it finishes
++            // a passing report inside the limit, and that is a timeout. A run that ends any other way
++            // (a failed test, a crash, no report) says nothing about the mutant, so the mutant is
++            // scored untested, not as caught.
++            $report = @file_get_contents($this->reportPath);
++            @unlink($this->reportPath);
++            $document = new DOMDocument;
++            $passed = $this->process->isSuccessful()
++                && is_string($report)
++                && $report !== ''
++                && $document->loadXML($report, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)
++                && $document->getElementsByTagName('testcase')->length > 0;
++
++            if ($passed) {
++                $this->updateResult(MutationTestResult::Timeout);
++
++                Facade::instance()->emitter()->mutationTimedOut($this);
++            } else {
++                $this->updateResult(MutationTestResult::Untested);
++
++                Facade::instance()->emitter()->mutationEscaped($this);
++            }
+ 
+             $this->finish = microtime(true);
  

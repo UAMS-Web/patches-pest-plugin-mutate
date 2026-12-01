@@ -5,8 +5,8 @@ declare(strict_types=1);
 // Drives the real MutationTest::hasFinished() of the patched tree with a child that runs past its
 // limit, and reads how the mutant is scored. Run by tests/check.sh with the patched tree's
 // autoloader already loaded. Exits 0 when every case holds, 1 otherwise. A limit is at least 5 s,
-// so the cases take about 45 s together.
-// See UAMS-Web/patches-pest-plugin-mutate#30 and #56.
+// so the cases take about 85 s together.
+// See UAMS-Web/patches-pest-plugin-mutate#30, #56 and #127.
 
 use Pest\Mutate\Mutation;
 use Pest\Mutate\MutationTest;
@@ -78,5 +78,21 @@ $expect('fast covering test kills it before the slow file', 'Tested', $scored(
     'if (getenv("PEST_MUTATION_TESTING") !== false) { echo "  Tests:    1 failed
 "; exit(1); } sleep(30);'
 ));
+
+// The run without the mutation must finish a passing report to show the mutant caused the overrun. One that exits non-zero with
+// no output, or fails a test, says nothing about the mutant and is not scored a timeout. See #127.
+$expect('timed out twice, and the run without the mutation exits with an error and no report', 'Untested', $scored(
+    'if (getenv("PEST_MUTATION_TESTING") !== false) { sleep(30); } exit(3);'
+));
+$expect('timed out twice, and the run without the mutation fails a test', 'Untested', $scored(
+    'if (getenv("PEST_MUTATION_TESTING") !== false) { sleep(30); } echo "  Tests:    1 failed\n"; exit(1);'
+));
+
+// The first attempt names a running test in the events file and times out; the second ends silently without touching the file.
+// The second attempt must not read the first one's file, so the mutant ran no test and is untested, not a kill. See #127.
+$expect('events file of a timed out attempt is not read by the next attempt', 'Untested', $scored(
+    '$m = '.var_export($marker, true).'; $e = ""; foreach ($argv as $a) { if (str_starts_with($a, "--log-events-text=")) { $e = substr($a, 18); } } if (! file_exists($m)) { touch($m); file_put_contents($e, "Test Runner Started\nTest Prepared (Tests\ExampleTest::test_it)\n"); sleep(30); } exit(2);'
+));
+@unlink($marker);
 
 exit($failures === 0 ? 0 : 1);
