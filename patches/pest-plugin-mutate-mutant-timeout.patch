@@ -1,16 +1,17 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
+index fa05eca..2782680 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -217,7 +217,7 @@ class MutationTest
+@@ -250,7 +250,7 @@ class MutationTest
                  '--log-junit='.$this->reportPath,
              ],
              env: $envs,
 -            timeout: self::childTimeout($this->initialTestSuiteDuration(), $filter !== implode('|', $filters)),
-+            timeout: self::childTimeout(self::serialBasis($this->initialTestSuiteDuration(), $configuration->processes), $filter !== implode('|', $filters)),
++            timeout: self::childTimeout(self::serialBasis($this->initialTestSuiteDuration(), self::workerCount($configuration->parallel, $configuration->processes, $originalArguments)), $filter !== implode('|', $filters)),
          );
  
          $this->start = microtime(true);
-@@ -333,6 +333,22 @@ class MutationTest
+@@ -366,6 +366,71 @@ class MutationTest
          return $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
      }
  
@@ -22,12 +23,61 @@ diff --git a/src/MutationTest.php b/src/MutationTest.php
 +     * children run at once and contend for the same cores. The limit is sized from this
 +     * figure, so a child that does nothing wrong exceeded it and was scored a timeout, which
 +     * the run reports as unverified and which keeps `--min=100` out of reach. N is the run's
-+     * process count, 1 when the run is not parallel, so a serial run keeps the plugin's limit
-+     * unchanged. See UAMS-Web/patches-pest-plugin-mutate#2 and aether-multisite-forms#234.
++     * worker count (see workerCount()), 1 when the run is not parallel, so a serial run keeps
++     * the plugin's limit unchanged. See UAMS-Web/patches-pest-plugin-mutate#2 and
++     * aether-multisite-forms#234.
++     *
++     * The cost is wall time: a mutant that loops is stopped only at that limit, which is N times
++     * the plugin's, so one such mutant in a `--parallel` run takes about N times as long to
++     * score as it does without this patch. A serial run is unchanged. The size of N is why the
++     * count has to be the one the initial run used.
 +     */
 +    public static function serialBasis(float $initialTestSuiteDuration, int $processes): float
 +    {
 +        return $initialTestSuiteDuration * max(1, $processes);
++    }
++
++    /**
++     * The number of workers the initial run used.
++     *
++     * Mutate's `processes` is its own `--processes` option or the CPU count, which is what the
++     * parallel runner uses unless it is given `--max-processes`: then it starts the smaller of
++     * the CPU count and that cap, and Mutate does not read the option, so the count is capped
++     * here. A `--parallel
++     * --max-processes=2` run measured two workers while Mutate reported 12, so the limit was
++     * sized for six times the work. An explicit `--processes` wins over the cap, as it does in
++     * the runner. A run that is not parallel has one.
++     *
++     * @param  array<int, string>  $arguments  The arguments the run was started with
++     */
++    public static function workerCount(bool $parallel, int $processes, array $arguments): int
++    {
++        if (! $parallel) {
++            return 1;
++        }
++
++        $cap = null;
++        foreach ($arguments as $index => $argument) {
++            if ($argument === '--processes' || str_starts_with($argument, '--processes=')) {
++                return max(1, $processes);
++            }
++
++            if ($argument === '--max-processes') {
++                $value = $arguments[$index + 1] ?? null;
++            } elseif (str_starts_with($argument, '--max-processes=')) {
++                $value = substr($argument, strlen('--max-processes='));
++            } else {
++                continue;
++            }
++
++            $cap = is_numeric($value) ? (int) $value : null;
++        }
++
++        if ($cap === null || $cap < 1) {
++            return max(1, $processes);
++        }
++
++        return max(1, min($processes, $cap));
 +    }
 +
      private function initialTestSuiteDuration(): float
