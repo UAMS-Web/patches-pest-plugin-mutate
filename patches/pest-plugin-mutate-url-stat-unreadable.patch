@@ -1,13 +1,16 @@
 diff --git a/src/Support/StreamWrapper.php b/src/Support/StreamWrapper.php
 --- a/src/Support/StreamWrapper.php
 +++ b/src/Support/StreamWrapper.php
-@@ -278,16 +278,15 @@ class StreamWrapper
+@@ -278,16 +278,18 @@ class StreamWrapper
       */
      public function url_stat(string $path, int $flags): array|bool
      {
 +        // Answer as the plain file:// handler does: a file that exists is reported present whether or
 +        // not it can be read. The existence checks are quiet, so a missing path raises nothing here;
 +        // PHP itself warns a caller that did not pass STREAM_URL_STAT_QUIET.
++        // On Windows a file whose read access is denied also reports readable through the wrapper (the stat array
++        // it returns claims the mode bits of a readable file), so is_readable() is true here where it is false without
++        // the wrapper. A dangling symlink is reported by is_link() as it is without the wrapper; the stock wrapper said false.
          return $this->withOriginalWrapper(function () use ($path, $flags): false|array {
 -            if (is_readable($path) === false) {
 -                return false;

@@ -65,7 +65,7 @@
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-mutant-timeout-retry.patch"
         },
         {
-          "description": "Report an existing file that cannot be read as present from the mutation stream wrapper's url_stat(), so code that reads it behind an is_file() or file_exists() check reaches the read in a mutant child (temporary; see UAMS-Web/patches-pest-plugin-mutate#52)",
+          "description": "Report an existing file that cannot be read as present from the mutation stream wrapper's url_stat(), so code that reads it behind an is_file() or file_exists() check reaches the read in a mutant child, and report a dangling symlink as a link; on Windows is_readable() then reports a file whose read access is denied as readable, which it does not without the wrapper (temporary; see UAMS-Web/patches-pest-plugin-mutate#52, UAMS-Web/patches-pest-plugin-mutate#122)",
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-url-stat-unreadable.patch"
         },
         {

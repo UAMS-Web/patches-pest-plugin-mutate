@@ -9,7 +9,11 @@ declare(strict_types=1);
 // raising nothing for an existence check and one warning for stat() or lstat(), and the source
 // file must still be served from the override. Run by tests/check.sh with the patched tree's
 // autoloader already loaded. Exits 0 when every check holds, 1 otherwise.
-// See UAMS-Web/patches-pest-plugin-mutate#52.
+// See UAMS-Web/patches-pest-plugin-mutate#52 and #122.
+//
+// The unreadable file is a mode-000 file where chmod works, and on Windows (where chmod does not
+// deny a read) a file with an icacls deny entry for the current user. Where neither can be built,
+// the unreadable rows are skipped, or fail in CI.
 
 use Pest\Mutate\Support\StreamWrapper;
 
@@ -56,6 +60,7 @@ $probe = static function () use ($counted, $locked, $missing, $dangling, $source
     [$rows['file_exists(missing)'], $rows['handler calls from file_exists(missing)']] = $counted(static fn (): bool => file_exists($missing));
     [$rows['stat(missing)'], $rows['handler calls from stat(missing)'], $rows['warnings from stat(missing)']] = $counted(static fn (): array|false => stat($missing));
     [$rows['lstat(missing)'], $rows['handler calls from lstat(missing)'], $rows['warnings from lstat(missing)']] = $counted(static fn (): array|false => lstat($missing));
+    $rows['is_readable(unreadable)'] = $counted(static fn (): bool => is_readable($locked))[0];
     $rows['is_link(dangling symlink)'] = $counted(static fn (): bool => is_link($dangling))[0];
     $rows['include(source)'] = include $source;
 
@@ -73,7 +78,12 @@ $common = [
 
 try {
     file_put_contents($locked, "x\n");
-    chmod($locked, 0o000);
+    if (PHP_OS_FAMILY === 'Windows') {
+        // chmod does nothing here; deny the current user read access to the file (#122).
+        exec('icacls '.escapeshellarg(strtr($locked, '/', chr(92))).' /inheritance:r /deny '.escapeshellarg((string) getenv('USERNAME').':(R,RD,RA)').' >NUL 2>&1');
+    } else {
+        chmod($locked, 0o000);
+    }
     // PHP's symlink() refuses a missing target on Windows, so the dangling link is made with mklink there (#110).
     // Where no link can be made (no symlink privilege), the rows that need it are skipped, or fail in CI.
     if (DIRECTORY_SEPARATOR === '\\') {
@@ -85,7 +95,7 @@ try {
     file_put_contents($source, "<?php\nreturn 'source';\n");
     file_put_contents($override, "<?php\nreturn 'override';\n");
 
-    // Mode 000 does not stop a read by root, or on Windows; the unreadable case then cannot be built.
+    // Mode 000 does not stop a read by root; the unreadable case then cannot be built.
     $unreadable = ! is_readable($locked);
 
     $plain = $probe();
@@ -96,7 +106,11 @@ try {
         StreamWrapper::disable();
     }
 } finally {
-    @chmod($locked, 0o644);
+    if (PHP_OS_FAMILY === 'Windows') {
+        exec('icacls '.escapeshellarg(strtr($locked, '/', chr(92))).' /reset >NUL 2>&1');
+    } else {
+        @chmod($locked, 0o644);
+    }
     foreach ([$locked, $dangling, $source, $override] as $path) {
         if (is_link($path) || file_exists($path)) {
             unlink($path);
@@ -105,9 +119,13 @@ try {
     rmdir($dir);
 }
 
+// is_readable() on the denied file changes with the patch on Windows: false without the wrapper, true
+// through it, because the stat array the wrapper returns claims the mode bits of a readable file. Only
+// Windows was measured (#122); elsewhere the row is recorded and not asserted.
+$windows = PHP_OS_FAMILY === 'Windows';
 $expected = [
-    'no wrapper' => [$plain, $common + ['include(source)' => 'source']],
-    'wrapper started' => [$wrapped, $common + ['include(source)' => 'override']],
+    'no wrapper' => [$plain, $common + ['include(source)' => 'source'] + ($windows ? ['is_readable(unreadable)' => false] : [])],
+    'wrapper started' => [$wrapped, $common + ['include(source)' => 'override'] + ($windows ? ['is_readable(unreadable)' => true] : [])],
 ];
 
 $failures = 0;
@@ -125,7 +143,7 @@ foreach ($expected as $when => [$got, $want]) {
             // In CI the case must be built, or the check would pass with the patch left out.
             $ci = getenv('CI') !== false && getenv('CI') !== '';
             $failures += $ci ? 1 : 0;
-            fwrite(STDOUT, sprintf("%s  %s, %s: mode 000 is readable here\n", $ci ? 'FAIL' : 'skip', $when, $what));
+            fwrite(STDOUT, sprintf("%s  %s, %s: the file could not be made unreadable here\n", $ci ? 'FAIL' : 'skip', $when, $what));
 
             continue;
         }
