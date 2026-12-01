@@ -88,6 +88,11 @@ $expect('silent exit before any test started', 'Untested', $scored($events("Test
 // Every test that started also finished, so the silent exit is not inside one: untested.
 $expect('silent exit after every test finished', 'Untested', $scored($events($started."Test Finished (Tests\ExampleTest::test_it)\n").' exit(2);'));
 
+// Which accepted forms rest on fabricated child output: the failed-test summary, the fatal error naming the mutated file, PHP's time
+// limit, the hard memory limit and the Windows stack-overflow exit are only ever fed to hasFinished() as strings or an exit status
+// above. The events-log line format is fabricated above and also read from a real Pest child below (#130); the premature-end line
+// is also read from a real PHPUnit child.
+//
 // The same through a real PHPUnit child, which checks that it accepts the `--log-events-text` option the patched command line now carries.
 // PHPUnit's own output for a child that exits mid-test already names the test, so these two do not need the events log to pass; the
 // fixtures above are what do.
@@ -131,6 +136,105 @@ $expect('real PHPUnit child that fails while the test file loads', 'Untested', $
 @unlink($fixture);
 @rmdir($fixtureDir);
 @unlink($wrapper);
+
+// A real Pest child that ends through `exit` in a test prints no premature-end line (only PHPUnit's own runner does) and writes no
+// report, so the events log is the only thing that shows a test was running: with that check disabled the mutant is scored untested.
+// This case therefore fails when `$endedMidTest` is forced to false, which no case above does. It runs in the tree that holds the
+// patched vendor directory, where Pest takes its project root from, and needs that tree to carry no tests of its own. See #130.
+$vendor = dirname((string) $GLOBALS['argv'][1]);
+$project = dirname($vendor);
+$pest = $vendor.'/bin/pest';
+if (is_file($pest) && ! file_exists($project.'/tests') && ! file_exists($project.'/phpunit.xml')) {
+    // Pest finds its plugins, and with them the default `tests` directory, in vendor/pest-plugins.json, which pestphp/pest-plugin
+    // writes when Composer runs with plugins. tests/check.sh installs without them, so write the file the way that plugin does:
+    // every installed package's extra.pest.plugins.
+    $pluginList = $vendor.'/pest-plugins.json';
+    $wrotePluginList = false;
+    if (! is_file($pluginList)) {
+        $installed = json_decode((string) file_get_contents($vendor.'/composer/installed.json'), true);
+        $plugins = [];
+        foreach ($installed['packages'] ?? [] as $package) {
+            $plugins = array_merge($plugins, $package['extra']['pest']['plugins'] ?? []);
+        }
+        $wrotePluginList = file_put_contents($pluginList, json_encode($plugins)) !== false;
+    }
+    mkdir($project.'/tests', 0777, true);
+    // A configuration of its own, so Pest does not generate one (that path failed on a Linux runner).
+    file_put_contents($project.'/phpunit.xml', <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit colors="false" cacheDirectory=".phpunit.cache">
+  <testsuites><testsuite name="t"><directory>tests</directory></testsuite></testsuites>
+</phpunit>
+XML);
+    $pestTest = $project.'/tests/ExitTest.php';
+    $runPest = static function (string $body) use ($pest, $project, $pestTest): array {
+        file_put_contents($pestTest, "<?php\n\ndeclare(strict_types=1);\n\nit('ends in a test', function (): void {\n    ".$body."\n});\n");
+
+        $log = $project.'/pest-events.txt';
+        @unlink($log);
+        $process = proc_open([PHP_BINARY, $pest, '--log-events-text='.$log], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $project);
+        $output = (string) preg_replace("/\x1b\[[0-9;]*m/", '', stream_get_contents($pipes[1]).stream_get_contents($pipes[2]));
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+        $events = (string) @file_get_contents($log);
+        @unlink($log);
+
+        return [$status, $output, $events];
+    };
+
+    // What the real child leaves behind, so the case below is known to rest on the events log and not on the output.
+    [$status, $output, $events] = $runPest('exit;');
+    $expect('real Pest child that exits in a test prints no premature-end line', 'yes', preg_match('/Premature end/', $output) === 1 ? 'no' : 'yes');
+    $expect('real Pest child that exits in a test leaves a test prepared and not finished', '1 prepared, 0 finished', sprintf('%d prepared, %d finished', preg_match_all('/^Test Prepared \(/m', $events), preg_match_all('/^Test Finished \(/m', $events)));
+    $expect('real Pest child that exits in a test exits non-zero, not with the Windows stack-overflow status', 'yes', $status !== 0 && $status !== -1073741571 ? 'yes' : 'no');
+
+    $pestScored = static function (string $body) use ($runPest, $pest, $project): string {
+        $runPest($body);
+
+        $telemetry = new TelemetryRepository;
+        $telemetry->initialTestSuiteDuration(3.9);
+        Container::getInstance()->add(TelemetryRepository::class, $telemetry);
+
+        $path = __FILE__;
+        $mutation = new Mutation(new SplFileInfo($path, '', basename($path)), 'id', 'mutator', 1, 1, '', $path);
+        $configuration = new Configuration(false, [], [], [], [], false, 1, false, null, false, false, false, null, false, false);
+
+        $test = new MutationTest($mutation);
+        $covered = [realpath($path) => [1 => ['P\Tests\ExitTest::__pest_evaluable_it_ends_in_a_test']]];
+        $previous = getcwd();
+        chdir($project);
+
+        try {
+            $test->start($covered, $configuration, [PHP_BINARY, $pest]);
+
+            for ($i = 0; $i < 400 && ! $test->hasFinished(); $i++) {
+                usleep(50_000);
+            }
+        } catch (RuntimeException) {
+            return 'refused';
+        } finally {
+            chdir((string) $previous);
+        }
+
+        return $test->result()->name;
+    };
+    $expect('real Pest child that calls exit in a test (scored a kill, by the events log)', 'Tested', $pestScored('exit;'));
+    $expect('real Pest child whose test passes', 'Untested', $pestScored('expect(true)->toBeTrue();'));
+
+    @unlink($pestTest);
+    @unlink($project.'/phpunit.xml');
+    foreach (glob($project.'/.phpunit.cache/*') ?: [] as $cacheFile) {
+        @unlink($cacheFile);
+    }
+    @rmdir($project.'/.phpunit.cache');
+    @rmdir($project.'/tests');
+    if ($wrotePluginList) {
+        @unlink($pluginList);
+    }
+} else {
+    $expect('a real Pest child can be run here', 'yes', 'no: '.$pest.' is missing, or the tree already has tests/ or phpunit.xml');
+}
 
 // A child that exits 0 with no report ran no test: untested.
 $expect('success that wrote no report', 'Untested', $scored('exit(0);'));
