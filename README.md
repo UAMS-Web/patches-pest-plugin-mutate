@@ -45,10 +45,34 @@ Applied in this order, which is the order of the list in `composer.json`, a JSON
 - **`pest-plugin-mutate-stream-wrapper-patchwork.patch`**: Keep Patchwork in front of the mutation stream wrapper after a pass-through read, so a function a test mocks is still redefined in a mutant child that logs to junit (temporary; see UAMS-Web/patches-pest-plugin-mutate#31)
 - **`pest-plugin-mutate-mutant-timeout-retry.patch`**: Run a mutant child again when it times out once, and score a timeout only when the second attempt times out too and a third run without the mutation finishes inside the limit; a mutant that a slow covering test file overruns is scored untested, so a transient slowdown cannot keep --min=100 out of reach and a slow file cannot score a mutant caught (temporary; see UAMS-Web/patches-pest-plugin-mutate#30, #56)
 - **`pest-plugin-mutate-url-stat-unreadable.patch`**: Report an existing file that cannot be read as present from the mutation stream wrapper's url_stat(), so code that reads it behind an is_file() or file_exists() check reaches the read in a mutant child (temporary; see UAMS-Web/patches-pest-plugin-mutate#52)
-- **`pest-plugin-mutate-isolated-process-activation.patch`**: Start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, so an isolated test sees the mutated source (temporary; see UAMS-Web/UAMSWP-Logo-List#82). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own
+- **`pest-plugin-mutate-isolated-process-activation.patch`**: Give a mutant child the autoloader path PHPUnit needs to start a test run in a separate process, so such a test is no longer scored killed for failing to start, and start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, once the project lists `src/Autoload.php` under its root `autoload.files`, so an isolated test sees the mutated source; a stale or empty variable no longer stops a process that loads that file (temporary; see UAMS-Web/UAMSWP-Logo-List#82, UAMS-Web/patches-pest-plugin-mutate#125). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own
 - **`pest-plugin-mutate-coverage-report.patch`**: Let a mutation run load the coverage report named by PEST_MUTATE_COVERAGE_REPORT instead of running the whole suite to produce one, and leave that report in place so another run can load it; a report that does not exist or cannot be loaded fails the run naming its path, and PEST_MUTATE_SUITE_SECONDS gives the mutant time limit the suite duration the skipped run did not measure (temporary; see UAMS-Web/patches-pest-plugin-mutate#138)
 
 Each description names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists. The text after each file name is the `description` `composer.json` lists the patch with, character for character; `node scripts/check-patch-descriptions.mjs` fails when the two differ, and the `Patches` workflow runs it.
+
+## Isolated tests
+
+A test that runs in a separate process (`#[RunInSeparateProcess]`, or `processIsolation` in `phpunit.xml`) needs one step from the consumer before a mutation run can kill a mutant through it. Measured on Windows 11, PHP 8.4.27, Pest 5.3.7 and `pestphp/pest-plugin-mutate` 5.0.2 (macOS and Linux were not run), with an isolated test that asserts the value of the mutated line:
+
+| Setup | Isolated test in a mutant child | Mutants on its line |
+| --- | --- | --- |
+| Without `pest-plugin-mutate-isolated-process-activation.patch` | fails to start (`Class "PHPUnitTextUIConfigurationRegistry" not found`) | scored killed, whatever the test asserts |
+| With the patch, no consumer step | runs against the original source | survive |
+| With the patch and the consumer step | runs against the mutated source | killed when the assertion fails |
+
+The consumer step lists the patched file in the root `composer.json` and rebuilds the autoloader:
+
+```json
+"autoload": { "files": ["vendor/pestphp/pest-plugin-mutate/src/Autoload.php"] }
+```
+
+```bash
+composer dump-autoload
+```
+
+To retire the patch, remove that entry and run `composer dump-autoload` first, then remove the patch. With the entry in place and the file gone (the patch not applied, or retired), every PHP process of the project fails at `vendor/autoload.php` with `Failed opening required`.
+
+The file starts the wrapper only when `PEST_MUTATION_TESTING` and `PEST_MUTATION_FILE` both name a file that exists, so a stale or empty variable leaves an unrelated process alone. The child is started with PHPUnit's defaults, which replay none of the parent's included files, so the autoloader is the only thing that starts the wrapper in it.
 
 ## Mutating from an existing coverage report
 
