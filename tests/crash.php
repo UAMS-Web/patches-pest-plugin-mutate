@@ -159,6 +159,13 @@ if (is_file($pest) && ! file_exists($project.'/tests') && ! file_exists($project
         $wrotePluginList = file_put_contents($pluginList, json_encode($plugins)) !== false;
     }
     mkdir($project.'/tests', 0777, true);
+    // A configuration of its own, so Pest does not generate one (that path failed on a Linux runner).
+    file_put_contents($project.'/phpunit.xml', <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit colors="false" cacheDirectory=".phpunit.cache">
+  <testsuites><testsuite name="t"><directory>tests</directory></testsuite></testsuites>
+</phpunit>
+XML);
     $pestTest = $project.'/tests/ExitTest.php';
     $runPest = static function (string $body) use ($pest, $project, $pestTest): array {
         file_put_contents($pestTest, "<?php\n\ndeclare(strict_types=1);\n\nit('ends in a test', function (): void {\n    ".$body."\n});\n");
@@ -216,6 +223,7 @@ if (is_file($pest) && ! file_exists($project.'/tests') && ! file_exists($project
     $expect('real Pest child whose test passes', 'Untested', $pestScored('expect(true)->toBeTrue();'));
 
     @unlink($pestTest);
+    @unlink($project.'/phpunit.xml');
     foreach (glob($project.'/.phpunit.cache/*') ?: [] as $cacheFile) {
         @unlink($cacheFile);
     }
