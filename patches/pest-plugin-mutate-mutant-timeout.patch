@@ -22,7 +22,7 @@ index fa05eca..2782680 100644
 +     * the time one mutant child needs to run its covering tests serially, while up to N
 +     * children run at once and contend for the same cores. The limit is sized from this
 +     * figure, so a child that does nothing wrong exceeded it and was scored a timeout, which
-+     * the run reports as unverified and which keeps `--min=100` out of reach. N is the run's
++     * counts as caught, so a surviving mutant was scored caught by the load. N is the run's
 +     * worker count (see workerCount()), 1 when the run is not parallel, so a serial run keeps
 +     * the plugin's limit unchanged. See UAMS-Web/patches-pest-plugin-mutate#2 and
 +     * aether-multisite-forms#234.
