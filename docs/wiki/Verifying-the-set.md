@@ -15,6 +15,18 @@ The set is verified by applying the 17 patches in order to the `v5.0.2` tag of `
 | `SKIP_PATCH=<file> tests/check.sh` | Leaves one patch out. The negative control: the check for that patch must then fail. |
 | `PATCH_DIR=<dir> tests/check.sh` | Applies the patches from another directory. |
 
+## A consumer install
+
+`tests/consumer.sh` checks the package the way a consumer installs it. It builds a scratch consumer that requires the package from this checkout with `cweagans/composer-patches` 2.0.0 enabled, writes the consumer's `patches.json` from the list in `composer.json`, runs `composer update --no-plugins`, `composer patches-relock` and `composer patches-repatch`, and fails unless every patch is applied from the consumer's vendor directory in that order and `canLaunchMutantProcess` is in the installed `src/Tester/MutationTestRunner.php`. The workflow runs it for the default layout and for `vendor-dev`, both as a package required with `--dev` and as an application that requires it in `require`.
+
+| Option | Effect |
+| --- | --- |
+| `tests/consumer.sh` | The default `vendor-dir`, the package required with `--dev`. |
+| `tests/consumer.sh vendor-dev` | `config.vendor-dir` set to `vendor-dev`. |
+| `tests/consumer.sh vendor-dev require` | An application that requires the package in `require`, with `ignore-dependency-patches` set. |
+| `PATCH_PREFIX=vendor tests/consumer.sh vendor-dev` | Paths start `vendor/` under a `vendor-dev` layout. The negative control: Composer cannot read the first patch and the check fails. |
+| `IGNORE_DEPENDENCY_PATCHES=0 tests/consumer.sh vendor-dev require` | Leaves `ignore-dependency-patches` out. The negative control: the `vendor/` paths in this package's `composer.json` are read as well and the check fails. |
+
 ## The behavior checks
 
 - **`tests/timeout.php`** drives the real `MutationTest::start()` and asserts the time limit the mutant-timeout patch gives a child: for a 3.9 s initial suite, 8 s in a serial run and 56 s at 12 processes, 12 s when `--max-processes=2` caps the 12 to two workers (both argument forms; an explicit `--processes` wins; a cap that is not a number, or on a run that is not parallel, is ignored), 8 s for a parallel run that reports no process, and 140 s when a filter that PCRE cannot compile is widened to the covering classes. It also checks the worker count directly. With `SKIP_PATCH=pest-plugin-mutate-mutant-timeout.patch` the 12-process figure is 8 s and the check fails.

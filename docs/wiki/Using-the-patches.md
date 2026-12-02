@@ -9,7 +9,7 @@ The package is read from GitHub with a `vcs` repository, not from Packagist, and
 3. **Install.** The package pins `pestphp/pest-plugin-mutate` to exactly `5.0.2`, so the install resolves to that release.
 4. **Check that the patches applied.** Each patch is a file under `vendor/uams-web/patches-pest-plugin-mutate/patches/`, and [Patches](Patches.md) names the upstream files each one changes. Reading those files under `vendor/pestphp/pest-plugin-mutate/src/` confirms the result.
 
-**Note:** patch paths start `vendor/uams-web/patches-pest-plugin-mutate/patches/`, so a consumer with a non-default `vendor-dir` is not covered.
+**A non-default vendor directory.** The paths in this package's `composer.json` start `vendor/uams-web/patches-pest-plugin-mutate/patches/`. A consumer whose `config.vendor-dir` is not `vendor` lists the patches in its own root `patches.json`, every path starting with its own vendor directory (`vendor-dev/uams-web/patches-pest-plugin-mutate/patches/...`), in the order [Patches](Patches.md) gives. An application that requires the package in `require` with such a layout also sets `extra.composer-patches.ignore-dependency-patches` to `["uams-web/patches-pest-plugin-mutate"]`, so the `vendor/` paths are not read as well.
 
 The full procedure for moving an existing consumer onto the package, including `composer patches-relock` and `composer patches-repatch`, is the `upstream-patch-lifecycle` skill's *Moving a consumer to the package*, delivered to each consumer repository.
 
