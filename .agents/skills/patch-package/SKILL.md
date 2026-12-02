@@ -202,6 +202,14 @@ release, so inside the package the patch comes out in the same step the upstream
 The package repository is archived once the last patch retires; the consumer side of retirement
 (adopting the release, and removing the package) is in the `upstream-patch-lifecycle` skill.
 
+### Repository settings
+
+A `patches-*` repository is held to the `repository-settings` baseline without required status
+checks, because it runs none of the jobs that report them (`UAMS-Web/uams-claude-skills#958`):
+squash only, update-branch, the default-branch rules, Dependabot security updates and projects on.
+The `repository-settings` skill's `--profile patches` applies it
+(`apply-repository-settings.mjs`) and checks it (`check-repository-settings.mjs`).
+
 ---
 
 ## Writing and documenting a patch
