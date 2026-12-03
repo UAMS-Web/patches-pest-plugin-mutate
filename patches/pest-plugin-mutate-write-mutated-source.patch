@@ -1,6 +1,6 @@
 --- a/src/Mutation.php
 +++ b/src/Mutation.php
-@@ -48,8 +48,7 @@
+@@ -48,8 +48,7 @@ class Mutation
          array $modifiedAst,
      ): self {
          $modifiedSource = (new Standard)->prettyPrintFile($modifiedAst);
@@ -10,7 +10,7 @@
  
          $parser = PhpParserFactory::make();
          $orignalAst = $parser->parse($file->getContents());
-@@ -81,6 +80,77 @@
+@@ -81,6 +80,80 @@ class Mutation
          );
      }
  
@@ -18,9 +18,12 @@
 +     * Writes the modified source into the given directory, creating the directory when it is
 +     * missing, and returns the path of the written file. The source is written to a temporary
 +     * file in the same directory and renamed into place, so a reader never sees a partly written
-+     * file. A failed create, write or rename throws:
-+     * a mutation whose source was never written cannot be applied, and the run would still
-+     * count it as tested.
++     * file. A failed create or write throws, and so does a failed rename unless a complete file
++     * of that name is already in place (it holds the same source): a mutation whose source was
++     * never written cannot be applied, and the run would still count it as tested.
++     *
++     * A run killed between the write and the rename leaves its `<hash>.<random>.tmp` file in the
++     * directory. Nothing reads or removes it, and it is safe to delete.
 +     */
 +    public static function writeModifiedSource(string $directory, string $modifiedSource): string
 +    {
@@ -90,7 +93,7 @@
          $source = file_get_contents($this->modifiedSourcePath);
 --- a/src/Support/MutationGenerator.php
 +++ b/src/Support/MutationGenerator.php
-@@ -61,8 +61,12 @@
+@@ -78,8 +78,12 @@ class MutationGenerator
  
          $cache = MutationCache::instance();
          foreach ($mutators as $mutator) {

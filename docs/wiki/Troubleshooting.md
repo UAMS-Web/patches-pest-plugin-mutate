@@ -36,3 +36,11 @@ Written against v1.6.2.
 **Cause:** a patch no longer applies on top of the patches listed before it, or the patched behavior no longer matches what a check under `tests/` asserts.
 
 **Fix:** re-cut the failing patch, and every patch listed after it, against the output of the earlier ones. For a behavior check, read which assertion failed; [Verifying the set](Verifying-the-set.md) says what each one expects.
+
+## Files with a `.tmp` name in `.temp/mutations`
+
+**Symptom:** `vendor/pestphp/pest-plugin-mutate/.temp/mutations` holds files named `<hash>.<12 characters>.tmp` beside the hash-named mutated sources.
+
+**Cause:** a mutation run was killed (a timeout, Ctrl-C) between writing a mutated source and renaming it into place. Every killed run leaves its own file, and nothing reads or removes them.
+
+**Fix:** none needed; the files are inert and safe to delete.
