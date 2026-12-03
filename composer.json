@@ -53,7 +53,7 @@
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-ignore-annotated-statement.patch"
         },
         {
-          "description": "Size a mutant child's time limit from the serial work the initial suite stands for, using the worker count the initial run used (`--max-processes` included), so a --parallel run cannot score a mutant a timeout that no test caused; a mutant that loops is stopped at that limit, so it takes about N times as long to score in a --parallel run (between 2N and 3N times with the retry patch applied too), and a serial run is unchanged (temporary; see UAMS-Web/patches-pest-plugin-mutate#2, UAMS-Web/patches-pest-plugin-mutate#126)",
+          "description": "Size a mutant child's time limit from the serial work the initial suite stands for, using the worker count the initial run used (`--max-processes` included), so a --parallel run cannot score a mutant a timeout that no test caused; a mutant that loops is stopped at that limit, so it takes up to N times as long to score in a --parallel run (two to three times that limit with the retry patch applied too), and a serial run is unchanged (temporary; see UAMS-Web/patches-pest-plugin-mutate#2, UAMS-Web/patches-pest-plugin-mutate#126)",
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-mutant-timeout.patch"
         },
         {

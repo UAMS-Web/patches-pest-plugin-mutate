@@ -1,5 +1,5 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index 0f6a29a..15047c9 100644
+index ce460d8..ce4bcf3 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
 @@ -326,9 +326,10 @@ class MutationTest
@@ -30,14 +30,14 @@ index 0f6a29a..15047c9 100644
 +     * the plugin's limit unchanged. See UAMS-Web/patches-pest-plugin-mutate#2 and
 +     * aether-multisite-forms#234.
 +     *
-+     * The cost is wall time: a mutant that loops is stopped only at that limit, which is N times
-+     * the plugin's, so one such mutant in a `--parallel` run takes about N times as long to
-+     * score as it does without this patch. A serial run is unchanged. The size of N is why the
++     * The cost is wall time: a mutant that loops is stopped only at that limit, so one such mutant
++     * in a `--parallel` run takes up to N times as long to score as it does without this patch (less
++     * for a short suite, where the 5 s floor of both limits weighs in). A serial run is unchanged. The size of N is why the
 +     * count has to be the one the initial run used.
 +     *
 +     * With the mutant-timeout-retry patch applied too, such a mutant overruns the limit on its first
 +     * attempt and on the second, and a third run without the mutation then starts, so it costs
-+     * between 2N and 3N times the plugin's limit: 2N when that run is short, 3N when it overruns as well.
++     * two to three times the limit above: two when that run is short, three when it overruns as well.
 +     */
 +    public static function serialBasis(float $initialTestSuiteDuration, int $processes): float
 +    {
