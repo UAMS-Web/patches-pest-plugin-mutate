@@ -44,3 +44,11 @@ Written against v1.6.3.
 **Cause:** a mutation run was killed (a timeout, Ctrl-C) between writing a mutated source and renaming it into place. Every killed run leaves its own file, and nothing reads or removes them.
 
 **Fix:** none needed; the files are inert and safe to delete.
+
+## A run given a literal `--` fails to start
+
+**Symptom:** `pest -- tests/CalcTest.php`, with or without `--mutate`, exits 2 with `Test file "--cache-result" not found` (with `--mutate`, `Test file "--coverage-php=..." not found` first).
+
+**Cause:** Pest and the mutation plugin append their own options after the run's arguments, so after a `--`, where PHPUnit reads them as test paths. Pest itself does this without `--mutate` (measured on Windows with Pest 5 and this patch set), so the patches do not change it.
+
+**Fix:** leave the `--` out and give the paths as ordinary arguments, for example `pest --mutate tests/CalcTest.php`.
