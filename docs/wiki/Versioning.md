@@ -1,4 +1,4 @@
-Written against v1.6.2.
+Written against v1.6.3.
 
 A consumer pins this package by release, so each kind of change maps to one kind of release.
 
