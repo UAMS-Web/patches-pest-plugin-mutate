@@ -58,9 +58,9 @@ echo "consumer vendor-dir=$vendor_dir mode=$mode"
 
 # The procedure README.md gives: install without plugins (the patch files are not on disk until this
 # package is installed), then lock the patches and apply them.
-(cd "$work" && composer update --no-interaction --no-plugins --no-scripts --quiet)
-(cd "$work" && composer patches-relock --no-interaction) > "$work/relock.log" 2>&1 || { cat "$work/relock.log" >&2; exit 1; }
-(cd "$work" && composer patches-repatch --no-interaction -v) > "$work/repatch.log" 2>&1 || { cat "$work/repatch.log" >&2; exit 1; }
+(cd "$work" && composer update --no-ansi --no-interaction --no-plugins --no-scripts --quiet)
+(cd "$work" && composer patches-relock --no-ansi --no-interaction) > "$work/relock.log" 2>&1 || { cat "$work/relock.log" >&2; exit 1; }
+(cd "$work" && composer patches-repatch --no-ansi --no-interaction -v) > "$work/repatch.log" 2>&1 || { cat "$work/repatch.log" >&2; exit 1; }
 
 expected="$(php -r '
 foreach (json_decode(file_get_contents($argv[1]), true)["extra"]["patches"]["pestphp/pest-plugin-mutate"] as $p) {
