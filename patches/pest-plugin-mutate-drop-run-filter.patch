@@ -23,7 +23,7 @@
 +
 +            $name = $at === false ? $argument : substr($argument, 0, $at);
 +
-+            if (! str_starts_with($name, '--') || strlen($name) < 5) {
++            if (! str_starts_with($name, '--') || strlen($name) < 4) {
 +                return false;
 +            }
 +
