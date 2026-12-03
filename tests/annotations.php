@@ -76,6 +76,12 @@ $cases = [
     ['leading, bare', $leading('// @pest-mutate-ignore'), [], [], []],
     ['leading, bare block comment', $leading('/* @pest-mutate-ignore */'), [], [], []],
     ['leading, nothing after the colon', $leading('// @pest-mutate-ignore:'), [], [], []],
+    // Bytes the parser does not count as a line break but PCRE's \R does without the `u` modifier: 0x85 inside a UTF-8
+    // character (U+0445 is D1 85), a form feed and a vertical tab. Invalid UTF-8 must still have its annotations read.
+    ['after a character holding the byte 0x85', ['<?php', "// \xd1\x85", 'class A {', '    public function a(): int { return 1; }', '    public function b(): int { return 2; } // @pest-mutate-ignore', '}'], [4], [4], null],
+    ['after a form feed', ['<?php', "// a\x0cb", 'class A {', '    public function a(): int { return 1; }', '    public function b(): int { return 2; } // @pest-mutate-ignore', '}'], [4], [4], null],
+    ['after a vertical tab', ['<?php', "// a\x0bb", 'class A {', '    public function a(): int { return 1; }', '    public function b(): int { return 2; } // @pest-mutate-ignore', '}'], [4], [4], null],
+    ['after invalid UTF-8', ['<?php', "// \xff\xfe", 'class A {', '    public function a(): int { return 1; }', '    public function b(): int { return 2; } // @pest-mutate-ignore', '}'], [4], [4], null],
     // A named marker on line 3 (attached to the method that follows) and a bare one on the last method: the bare one
     // must mean every mutator, not the names the earlier marker carried.
     ['a bare marker after a named one', ['<?php', 'class A {', '    public function a(): int { return 1; } // @pest-mutate-ignore: IncrementInteger', '    public function b(): int { return 2; }', '    public function c(): int { return 3; } // @pest-mutate-ignore', '}'], [], [3, 4], null],

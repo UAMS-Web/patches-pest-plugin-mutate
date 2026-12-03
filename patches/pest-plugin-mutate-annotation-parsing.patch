@@ -1,16 +1,18 @@
 diff --git a/src/Support/MutationGenerator.php b/src/Support/MutationGenerator.php
-index cebc859..40f9b4a 100644
+index cebc859..41a492a 100644
 --- a/src/Support/MutationGenerator.php
 +++ b/src/Support/MutationGenerator.php
-@@ -45,11 +45,28 @@ class MutationGenerator
+@@ -45,11 +45,30 @@ class MutationGenerator
          }
  
          $mutatorsToIgnoreByLine = [];
 -        foreach (explode(PHP_EOL, $contents) as $lineNumber => $line) {
-+        // Split on any line ending, not PHP_EOL: on Windows PHP_EOL is "\r\n", so a file with LF
-+        // endings (the usual checkout of a Linux-authored repository) is one line and every
-+        // annotation maps to line 1.
-+        foreach (preg_split('/\R/', $contents) ?: [] as $lineNumber => $line) {
++        // Split on the line endings PHP's lexer counts (`\r\n`, `\n` and `\r`), not on PHP_EOL: on
++        // Windows PHP_EOL is "\r\n", so a file with LF endings (the usual checkout of a
++        // Linux-authored repository) is one line and every annotation maps to line 1. Not on `\R`
++        // either: without the `u` modifier it also matches the bytes 0x85, 0x0B and 0x0C, which
++        // sit inside many UTF-8 characters, and every annotation after one would map a line too high.
++        foreach (preg_split('/\r\n|\n|\r/', $contents) ?: [] as $lineNumber => $line) {
              if (str_contains($line, '@pest-mutate-ignore')) {
 +                // Reset per line. Without this the variable survives from an earlier
 +                // annotation, so a BARE marker inherits that line's mutator list and the
