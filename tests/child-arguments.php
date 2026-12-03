@@ -158,6 +158,23 @@ $expect('every option of the child comes before the `--`', $dash !== false && $o
 $got = $child(['--fil=adds', '--', 'tests/Unit']);
 $expect('an option before the `--` is still dropped', array_intersect($got, ['--fil=adds']) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
 
+// On Windows the command line is limited, and the filter is measured against what room the other arguments leave. What follows a
+// `--` is put back after the child's own options, so it must count in that measure as much as what precedes it: a tail that
+// leaves no room for any filter is refused, and the same command with a short tail launches.
+if (DIRECTORY_SEPARATOR === '\\') {
+    $launched = static function (array $arguments) use ($child): string {
+        try {
+            $child($arguments);
+
+            return 'launched';
+        } catch (RuntimeException $e) {
+            return 'refused';
+        }
+    };
+    $expect('a short tail after `--` launches', $launched(['--', 'tests/Unit']) === 'launched');
+    $expect('a long tail after `--` counts against the Windows filter budget', $launched(['--', str_repeat('a', 7500)]) === 'refused');
+}
+
 // An argument after a bare `--coverage-text` or `--coverage` is not its value.
 foreach (['--coverage', '--coverage-text'] as $bare) {
     $expect('`'.$bare.' tests/Unit` keeps tests/Unit', in_array('tests/Unit', $child([$bare, 'tests/Unit']), true));
