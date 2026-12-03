@@ -50,7 +50,7 @@ for patch in $patches; do
 done
 echo "$applied patches applied"
 
-for script in timeout crash patchwork retry constants defaults junit activation isolated unreadable coverage-report write-mutated-source; do
+for script in timeout crash patchwork retry constants defaults junit activation isolated unreadable coverage-report write-mutated-source filter-length; do
     php -r 'require $argv[1]; exit(require $argv[2]);' "$work/vendor/autoload.php" "$root/tests/$script.php" 2>&1 || {
         status=$?
         exit "$status"
