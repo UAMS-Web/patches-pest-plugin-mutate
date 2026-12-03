@@ -1,8 +1,8 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index fa05eca..2782680 100644
+index df1146b..d93c1ce 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -250,7 +250,7 @@ class MutationTest
+@@ -283,7 +283,7 @@ class MutationTest
                  '--log-junit='.$this->reportPath,
              ],
              env: $envs,
@@ -11,7 +11,7 @@ index fa05eca..2782680 100644
          );
  
          $this->start = microtime(true);
-@@ -366,6 +366,71 @@ class MutationTest
+@@ -404,6 +404,75 @@ class MutationTest
          return $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
      }
  
@@ -31,6 +31,10 @@ index fa05eca..2782680 100644
 +     * the plugin's, so one such mutant in a `--parallel` run takes about N times as long to
 +     * score as it does without this patch. A serial run is unchanged. The size of N is why the
 +     * count has to be the one the initial run used.
++     *
++     * With the mutant-timeout-retry patch applied too, such a mutant overruns the limit on its first
++     * attempt and on the second, and a third run without the mutation then starts, so it costs about
++     * 2N times the plugin's limit, and about 3N if that run overruns as well.
 +     */
 +    public static function serialBasis(float $initialTestSuiteDuration, int $processes): float
 +    {
