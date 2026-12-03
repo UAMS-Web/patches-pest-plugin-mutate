@@ -37,6 +37,7 @@ $vendor = static function (bool $withAutoload): string {
 
 $project = $vendor(true);
 $empty = $vendor(false);
+$other = $vendor(true);
 
 // What the plugin's own location gives, for the fallback.
 $location = realpath(dirname((string) (new ReflectionClass(Mutate::class))->getFileName(), 5).'/autoload.php');
@@ -47,6 +48,13 @@ $expect('the registered loader decides, not the plugin location', $project.'/aut
 $property->setValue(null, [$empty => new ClassLoader($empty), $project => new ClassLoader($project)]);
 $expect('a vendor directory without an autoload.php is skipped', $project.'/autoload.php', Mutate::autoloadFile());
 
+// Two loaders that both have one: the first registered decides, in either order, so the choice is the registration order and
+// not a property of the directories.
+$property->setValue(null, [$project => new ClassLoader($project), $other => new ClassLoader($other)]);
+$expect('with two usable loaders the first registered wins', $project.'/autoload.php', Mutate::autoloadFile());
+$property->setValue(null, [$other => new ClassLoader($other), $project => new ClassLoader($project)]);
+$expect('with the same two registered the other way round the first still wins', $other.'/autoload.php', Mutate::autoloadFile());
+
 $property->setValue(null, []);
 $got = Mutate::autoloadFile();
 $expect('with no registered loader the plugin location is the fallback', $location === false ? null : $location, $got === null ? null : realpath($got));
@@ -54,7 +62,9 @@ $expect('with no registered loader the plugin location is the fallback', $locati
 $property->setValue(null, $registered);
 
 unlink($project.'/autoload.php');
+unlink($other.'/autoload.php');
 rmdir($project);
+rmdir($other);
 rmdir($empty);
 
 exit($failures === 0 ? 0 : 1);
