@@ -148,6 +148,26 @@ foreach (['--filter', '--log-junit', '--log-events-text'] as $full) {
     }
 }
 
+// A literal `--` the run was given, with the paths after it, ends the child's command: PHPUnit reads everything after it as a
+// path, so the child's own options must come before it and the run's paths stay after it.
+$got = $child(['--', 'tests/Unit', '--looks-like-an-option']);
+$dash = array_search('--', $got, true);
+$ownOptions = array_keys(array_filter($got, static fn (string $a): bool => $a === '--bail' || str_starts_with($a, '--filter=') || str_starts_with($a, '--log-')));
+$expect('the child keeps the run\'s `--` and its paths at the end', $dash !== false && array_slice($got, (int) $dash) === ['--', 'tests/Unit', '--looks-like-an-option'], implode(' ', $got));
+$expect('every option of the child comes before the `--`', $dash !== false && $ownOptions !== [] && max($ownOptions) < $dash, implode(' ', $got));
+$got = $child(['--fil=adds', '--', 'tests/Unit']);
+$expect('an option before the `--` is still dropped', array_intersect($got, ['--fil=adds']) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
+
+// A literal `--` the run was given, with the paths after it, ends the child's command: PHPUnit reads everything after it as a
+// path, so the child's own options must come before it and the run's paths stay after it.
+$got = $child(['--', 'tests/Unit', '--looks-like-an-option']);
+$dash = array_search('--', $got, true);
+$ownOptions = array_keys(array_filter($got, static fn (string $a): bool => $a === '--bail' || str_starts_with($a, '--filter=') || str_starts_with($a, '--log-')));
+$expect('the child keeps the run\'s `--` and its paths at the end', $dash !== false && array_slice($got, (int) $dash) === ['--', 'tests/Unit', '--looks-like-an-option'], implode(' ', $got));
+$expect('every option of the child comes before the `--`', $dash !== false && $ownOptions !== [] && max($ownOptions) < $dash, implode(' ', $got));
+$got = $child(['--fil=adds', '--', 'tests/Unit']);
+$expect('an option before the `--` is still dropped', array_intersect($got, ['--fil=adds']) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
+
 // An argument after a bare `--coverage-text` or `--coverage` is not its value.
 foreach (['--coverage', '--coverage-text'] as $bare) {
     $expect('`'.$bare.' tests/Unit` keeps tests/Unit', in_array('tests/Unit', $child([$bare, 'tests/Unit']), true));

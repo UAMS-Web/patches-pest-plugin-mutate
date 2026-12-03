@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+/**
+ * A script file that runs $code, so a command built from it ends in the file and PHP leaves every argument after it to the script.
+ * The harness used to end such a command in `-r <code> --`, and a literal `--` in a command is the one thing a mutant child's own
+ * options must not follow (UAMS-Web/patches-pest-plugin-mutate#191).
+ */
+function pest_mutate_php_script(string $code): string
+{
+    $file = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-mutate-harness-'.bin2hex(random_bytes(6)).'.php';
+    file_put_contents($file, '<?php '.$code);
+    register_shutdown_function(static function () use ($file): void {
+        @unlink($file);
+    });
+
+    return $file;
+}
+
 // Reads the command line the patched MutationTest::start() gives a mutant child when the run itself was given
 // `--log-junit`. The child writes its own report to a file of its own, and Pest refuses the option twice
 // ("Option --log-junit cannot be used more than once", exit 1), which scored every mutant killed. Run by
@@ -46,7 +62,7 @@ $childArguments = static function (array $originalArguments): string {
     return $commandLine;
 };
 
-$base = [PHP_BINARY, '-r', 'exit(0);', '--'];
+$base = [PHP_BINARY, pest_mutate_php_script('exit(0);')];
 
 // The run's own report is not the child's: the child carries one `--log-junit`, and it is the child's own.
 foreach ([

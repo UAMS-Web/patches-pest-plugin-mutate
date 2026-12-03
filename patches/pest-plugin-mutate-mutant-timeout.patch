@@ -1,9 +1,12 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index 13b11e0..f1a4ec6 100644
+index 0f6a29a..15047c9 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -285,7 +285,7 @@ class MutationTest
+@@ -326,9 +326,10 @@ class MutationTest
+                 '--filter='.($filter = self::childFilter($filters, [...$filteredArguments, ...$afterTerminator, '--bail'], DIRECTORY_SEPARATOR === '\\', $this->mutation->file->getRealPath().':'.$this->mutation->startLine)),
+                 '--log-events-text='.$this->reportPath.'.events',
                  '--log-junit='.$this->reportPath,
++                ...$afterTerminator,
              ],
              env: $envs,
 -            timeout: self::childTimeout($this->initialTestSuiteDuration(), $filter !== implode('|', $filters)),
@@ -11,7 +14,7 @@ index 13b11e0..f1a4ec6 100644
          );
  
          $this->start = microtime(true);
-@@ -406,6 +406,75 @@ class MutationTest
+@@ -449,6 +450,75 @@ class MutationTest
          return $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
      }
  
