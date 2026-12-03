@@ -122,4 +122,45 @@ $expect('never_called: a default stays uncovered', false, $started($byLine[23][0
 
 unlink($path);
 
+// Parameters that are not a plain function's: the literal inside a parameter's attribute is not the default and keeps its own line,
+// while the default of a promoted constructor property, a closure parameter and an arrow function parameter reaches the end of its
+// function like any other. Each default is on the line named in the comment.
+$more = [
+    '<?php',
+    'function attributed(',
+    '    #[Attr(1)]',
+    '    int $x = 9',
+    '): int {',
+    '    return $x;',
+    '}',
+    'class Promoted {',
+    '    public function __construct(',
+    '        private int $x = 4',
+    '    ) {',
+    '    }',
+    '}',
+    '$closure = function (',
+    '    int $x = 6',
+    '): int {',
+    '    return $x;',
+    '};',
+    '$arrow = fn (',
+    '    int $x = 8',
+    '): int => $x;',
+];
+$morePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'defaults-more-'.bin2hex(random_bytes(4)).'.php';
+file_put_contents($morePath, implode("\n", $more)."\n");
+$moreByLine = [];
+foreach ((new MutationGenerator)->generate(new SplFileInfo($morePath, '', basename($morePath)), [IncrementInteger::class, DecrementInteger::class], []) as $mutant) {
+    $moreByLine[$mutant->startLine][] = $mutant->endLine;
+}
+$ranges = static fn (int $line): array => array_values(array_unique($moreByLine[$line] ?? []));
+$expect('attribute argument: a mutant is generated', true, isset($moreByLine[3]));
+$expect('attribute argument: it keeps its own line', [3], $ranges(3));
+$expect('attributed parameter: the default reaches the end of the function', [7], $ranges(4));
+$expect('promoted property: the default reaches the end of the constructor', [12], $ranges(10));
+$expect('closure parameter: the default reaches the end of the closure', [18], $ranges(15));
+$expect('arrow function parameter: the default reaches the end of the arrow function', [21], $ranges(20));
+unlink($morePath);
+
 exit($failures === 0 ? 0 : 1);

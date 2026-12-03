@@ -100,4 +100,25 @@ $started = static function (Mutation $mutation): int {
 $expect('constant mutant finds the tests covering its class', 1, $started($mutants[0]));
 unlink($attributedPath);
 
+// Every kind of declaration that can hold a constant: the walk up to the enclosing class-like must reach each, so a constant
+// mutant of an interface, a trait, an enum and an anonymous class is selected by a covered line of its own declaration. The
+// second number is a line inside the declaration that a test could cover; line 100 is outside every one of them.
+$kinds = [
+    'interface' => [['<?php', 'interface IFixture {', "    public const SECTIONS = ['a', 'b'];", '', '    public function run(): int;', '}'], 5],
+    'trait' => [['<?php', 'trait TFixture {', "    public const SECTIONS = ['a', 'b'];", '', '    public function run(): int {', '        return 1;', '    }', '}'], 6],
+    'enum' => [['<?php', 'enum EFixture {', '    case One;', "    public const SECTIONS = ['a', 'b'];", '', '    public function run(): int {', '        return 1;', '    }', '}'], 7],
+    'anonymous class' => [['<?php', '$fixture = new class {', "    public const SECTIONS = ['a', 'b'];", '', '    public function run(): int {', '        return 1;', '    }', '};'], 6],
+];
+foreach ($kinds as $kind => [$lines, $covered]) {
+    $kindPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'constants-kind-'.bin2hex(random_bytes(4)).'.php';
+    file_put_contents($kindPath, implode("\n", $lines)."\n");
+    $count = static fn (array $linesToMutate): int => count((new MutationGenerator)->generate(new SplFileInfo($kindPath, '', basename($kindPath)), [RemoveArrayItem::class], $linesToMutate));
+    $expect("$kind: a covered line selects its constant mutants", 2, $count([$covered]));
+    $expect("$kind: no covered line selects none", 0, $count([100]));
+    // The covering tests are looked up over the declaration, which starts on line 2 in every fixture.
+    $made = (new MutationGenerator)->generate(new SplFileInfo($kindPath, '', basename($kindPath)), [RemoveArrayItem::class], [$covered]);
+    $expect("$kind: the coverage lookup starts at the declaration", 2, (int) ($made[0]->coverageStartLine ?? 0));
+    unlink($kindPath);
+}
+
 exit($failures === 0 ? 0 : 1);

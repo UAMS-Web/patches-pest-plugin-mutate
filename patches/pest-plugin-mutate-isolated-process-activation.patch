@@ -31,7 +31,7 @@ index 0000000..8748073
 +    define('PEST_MUTATE_STREAM_WRAPPER_STARTED', true);
 +}
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index 8a3ddc1..783ddb8 100644
+index 8a3ddc1..6839382 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
 @@ -80,9 +80,40 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
@@ -75,7 +75,7 @@ index 8a3ddc1..783ddb8 100644
          }
  
          $this->container->add(MutationTestRunner::class, $runner = new \Pest\Mutate\Tester\MutationTestRunner);
-@@ -102,6 +133,25 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -102,6 +133,26 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $this->container->add(CacheInterface::class, new FileStore(dirname(__DIR__, 2).'/.temp/pest-mutate-cache'));
      }
  
@@ -84,7 +84,8 @@ index 8a3ddc1..783ddb8 100644
 +     *
 +     * Not derived from this file's location: PHP resolves a symlink, so under a symlinked install
 +     * (a Composer path repository) `__DIR__` is the link's target and `dirname(__DIR__, 4)` is not
-+     * the vendor directory. The registered loaders are keyed by the vendor directory they belong to.
++     * the vendor directory. The registered loaders are keyed by the vendor directory they belong to,
++     * and the first one in registration order whose directory holds an autoload.php is the answer.
 +     * The location is the fallback for a process whose loader is not Composer's.
 +     */
 +    public static function autoloadFile(): ?string
