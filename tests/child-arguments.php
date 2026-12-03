@@ -124,7 +124,7 @@ foreach (['--log-junit', '--log-events-text'] as $option) {
 // form kept in the child would sit beside the child's own. Fixed forms first (`--coverage-jsonl` is only in newer PHPUnit's
 // table, so the loop below cannot reach it on an older one), then every unique prefix of each stripped option from the table.
 foreach ([
-    [['--fil=adds'], 'adds'], [['--fil', 'adds'], 'adds'],
+    [['--fi=adds'], 'adds'], [['--fi', 'adds'], 'adds'], [['--fil=adds'], 'adds'], [['--fil', 'adds'], 'adds'],
     [['--log-ju=r.xml'], 'r.xml'], [['--log-ju', 'r.xml'], 'r.xml'],
     [['--log-events-t=run.txt'], 'run.txt'], [['--log-events-t', 'run.txt'], 'run.txt'],
     [['--coverage-htm', 'out.value'], 'out.value'], [['--coverage-jsonl', 'out.value'], 'out.value'], [['--coverage-jsonl=out.value'], 'out.value'],
@@ -135,7 +135,7 @@ foreach ([
 
 $names = array_map(static fn (string $option): string => '--'.rtrim($option, '='), $long);
 foreach (['--filter', '--log-junit', '--log-events-text'] as $full) {
-    for ($length = 5; $length < strlen($full); $length++) {
+    for ($length = 3; $length < strlen($full); $length++) {
         $prefix = substr($full, 0, $length);
         $owners = array_filter($names, static fn (string $name): bool => str_starts_with($name, $prefix));
         if ($owners !== [$full] && array_values($owners) !== [$full]) {
@@ -147,16 +147,6 @@ foreach (['--filter', '--log-junit', '--log-events-text'] as $full) {
         }
     }
 }
-
-// A literal `--` the run was given, with the paths after it, ends the child's command: PHPUnit reads everything after it as a
-// path, so the child's own options must come before it and the run's paths stay after it.
-$got = $child(['--', 'tests/Unit', '--looks-like-an-option']);
-$dash = array_search('--', $got, true);
-$ownOptions = array_keys(array_filter($got, static fn (string $a): bool => $a === '--bail' || str_starts_with($a, '--filter=') || str_starts_with($a, '--log-')));
-$expect('the child keeps the run\'s `--` and its paths at the end', $dash !== false && array_slice($got, (int) $dash) === ['--', 'tests/Unit', '--looks-like-an-option'], implode(' ', $got));
-$expect('every option of the child comes before the `--`', $dash !== false && $ownOptions !== [] && max($ownOptions) < $dash, implode(' ', $got));
-$got = $child(['--fil=adds', '--', 'tests/Unit']);
-$expect('an option before the `--` is still dropped', array_intersect($got, ['--fil=adds']) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
 
 // A literal `--` the run was given, with the paths after it, ends the child's command: PHPUnit reads everything after it as a
 // path, so the child's own options must come before it and the run's paths stay after it.

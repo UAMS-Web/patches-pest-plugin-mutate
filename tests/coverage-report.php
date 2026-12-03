@@ -203,7 +203,7 @@ try {
     // 4b. The run's own --filter (either form) and --coverage options reach neither the run that loads
     // the test files nor the report: a second --filter is refused, and --coverage-php naming the
     // report would write an empty one over it.
-    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage']] as $extra) {
+    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage'], ['--fi', 'adds'], ['--fil=adds'], ['--coverage-openclover', $dir.'/openclover.xml'], ['--coverage-htm', $dir.'/html']] as $extra) {
         [$status, $out] = $pest(['--mutate', '--path=src', ...$extra], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile, 'PEST_MUTATE_SUITE_SECONDS' => '30']);
         $check('a run given a report and '.implode(' ', $extra).' scores the same mutants', $scored($out) === $scored($own) && $status === $ownStatus, 'exit '.var_export($status, true)."\n".$out);
         $check('a run given a report and '.implode(' ', $extra).' leaves the report unchanged', is_file($reportFile) && hash_file('sha256', $reportFile) === $hash);

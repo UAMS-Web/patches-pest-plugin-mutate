@@ -1,8 +1,8 @@
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index d573311..29a1767 100644
+index 6839382..a8b8135 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
-@@ -58,6 +58,27 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -58,6 +58,29 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
  
      final public const string ENV_MUTATION_FILE = 'PEST_MUTATION_FILE';
  
@@ -21,6 +21,8 @@ index d573311..29a1767 100644
 +        '--coverage-crap4j',
 +        '--coverage-filter',
 +        '--coverage-html',
++        '--coverage-jsonl',
++        '--coverage-openclover',
 +        '--coverage-php',
 +        '--coverage-xml',
 +    ];
@@ -30,7 +32,7 @@ index d573311..29a1767 100644
      /**
       * The Kernel bootstrappers.
       *
-@@ -141,7 +162,13 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -169,7 +192,13 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
              $arguments = $this->popArgument('--mutate', $arguments);
          }
  
@@ -45,7 +47,7 @@ index d573311..29a1767 100644
              throw new InvalidOption('Mutation testing requires code coverage to be enabled. You can find more about code coverage in the Pest documentation.');
          }
  
-@@ -149,7 +176,9 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -177,7 +206,9 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $this->ensurePrinterIsRegistered();
  
          $coverageRequired = array_filter($arguments, fn (string $argument): bool => str_starts_with($argument, '--coverage')) !== [];
@@ -56,7 +58,7 @@ index d573311..29a1767 100644
              $mutationTestRunner->doNotDisableCodeCoverage();
          } else {
              $arguments[] = '--coverage-php='.Coverage::getPath();
-@@ -163,9 +192,95 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -191,9 +222,107 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
          $mutationTestRunner->setOriginalArguments($arguments);
          $mutationTestRunner->setStartTime(microtime(true));
  
@@ -120,6 +122,16 @@ index d573311..29a1767 100644
 +     */
 +    private static function withoutFilterAndCoverage(array $arguments): array
 +    {
++        // The full name, or a prefix PHPUnit's parser accepts for it: one that leaves exactly one of $options.
++        $names = static function (string $argument, array $options): bool {
++            if (! str_starts_with($argument, '--') || strlen($argument) < 4 || str_contains($argument, '=')) {
++                return false;
++            }
++
++            return in_array($argument, $options, true)
++                || count(array_filter($options, static fn (string $option): bool => str_starts_with($option, $argument))) === 1;
++        };
++
 +        $kept = [];
 +        $skipValue = false;
 +
@@ -133,13 +145,15 @@ index d573311..29a1767 100644
 +            // A spaced value goes with its option, or it would reach the run as a test path.
 +            // `--coverage-text` and `--coverage` take their value only after `=`, so they do not
 +            // consume the next argument.
-+            if ($argument === '--filter' || in_array($argument, self::COVERAGE_OPTIONS_WITH_VALUE, true)) {
++            if ($names($argument, ['--filter']) || $names($argument, self::COVERAGE_OPTIONS_WITH_VALUE)) {
 +                $skipValue = true;
 +
 +                continue;
 +            }
 +
-+            if (str_starts_with($argument, '--filter=') || str_starts_with($argument, '--coverage')) {
++            $joined = strpos($argument, '=');
++
++            if (($joined !== false && $names(substr($argument, 0, $joined), ['--filter'])) || str_starts_with($argument, '--coverage')) {
 +                continue;
 +            }
 +
