@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+/**
+ * A script file that runs $code, so a command built from it ends in the file and PHP leaves every argument after it to the script.
+ * The harness used to end such a command in `-r <code> --`, and a literal `--` in a command is the one thing a mutant child's own
+ * options must not follow (UAMS-Web/patches-pest-plugin-mutate#191).
+ */
+function pest_mutate_php_script(string $code): string
+{
+    $file = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-mutate-harness-'.bin2hex(random_bytes(6)).'.php';
+    file_put_contents($file, '<?php '.$code);
+    register_shutdown_function(static function () use ($file): void {
+        @unlink($file);
+    });
+
+    return $file;
+}
+
 // Drives the real MutationTest::hasFinished() of the patched tree with a child that exits as a
 // crashed or an empty one does, and reads how the mutant is scored. Run by tests/check.sh with
 // the patched tree's autoloader already loaded. Exits 0 when every case holds, 1 otherwise.
@@ -34,7 +50,7 @@ $scored = static function (string $code): string {
 
     $test = new MutationTest($mutation);
     $covered = [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]];
-    $test->start($covered, $configuration, [PHP_BINARY, '-r', $code, '--']);
+    $test->start($covered, $configuration, [PHP_BINARY, pest_mutate_php_script($code)]);
 
     try {
         for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
@@ -98,7 +114,7 @@ $eventsFileAfterScoring = static function (string $code): string {
 
     $test = new MutationTest($mutation);
     $covered = [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]];
-    $test->start($covered, $configuration, [PHP_BINARY, '-r', $code, '--']);
+    $test->start($covered, $configuration, [PHP_BINARY, pest_mutate_php_script($code)]);
 
     for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
         usleep(50_000);

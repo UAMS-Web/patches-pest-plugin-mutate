@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+/**
+ * A script file that runs $code, so a command built from it ends in the file and PHP leaves every argument after it to the script.
+ * The harness used to end such a command in `-r <code> --`, and a literal `--` in a command is the one thing a mutant child's own
+ * options must not follow (UAMS-Web/patches-pest-plugin-mutate#191).
+ */
+function pest_mutate_php_script(string $code): string
+{
+    $file = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-mutate-harness-'.bin2hex(random_bytes(6)).'.php';
+    file_put_contents($file, '<?php '.$code);
+    register_shutdown_function(static function () use ($file): void {
+        @unlink($file);
+    });
+
+    return $file;
+}
+
 // Drives the real MutationGenerator and MutationTest of the patched tree over functions whose parameter defaults are
 // literals at different depths, and checks which lines a mutant of a default is selected by. Run by tests/check.sh with
 // the patched tree's autoloader already loaded. Exits 0 when every case holds, 1 otherwise.
@@ -96,7 +112,7 @@ $started = static function (Mutation $mutation, array $covered): bool {
     Container::getInstance()->add(TelemetryRepository::class, $telemetry);
     $configuration = new Configuration(false, [], [], [], [], false, 1, false, null, false, false, false, null, false, false);
     $test = new MutationTest($mutation);
-    $began = $test->start([realpath($mutation->file->getRealPath()) => $covered], $configuration, [PHP_BINARY, '-r', 'exit(0);', '--']);
+    $began = $test->start([realpath($mutation->file->getRealPath()) => $covered], $configuration, [PHP_BINARY, pest_mutate_php_script('exit(0);')]);
     for ($i = 0; $began && $i < 200; $i++) {
         try {
             if ($test->hasFinished()) {
