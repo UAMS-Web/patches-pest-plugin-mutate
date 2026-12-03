@@ -1,6 +1,6 @@
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -11,11 +11,25 @@
+@@ -11,11 +11,27 @@ use Pest\Mutate\Repositories\TelemetryRepository;
  use Pest\Mutate\Support\Configuration\Configuration;
  use Pest\Mutate\Support\MutationTestResult;
  use Pest\Support\Container;
@@ -18,15 +18,17 @@
 +
 +    /**
 +     * Room left for what is added around the arguments: the cmd.exe path and switches, the
-+     * stdout/stderr redirections to temporary files, and the batch launcher re-issuing its own
-+     * command line. Deliberately generous, because over-estimating only widens a filter.
++     * stdout/stderr redirections to temporary files, the batch launcher re-issuing its own
++     * command line, and the `--log-events-text=` and `--log-junit=` arguments the child is
++     * given after `childFilter()` has measured the rest. Deliberately generous, because
++     * over-estimating only widens a filter.
 +     */
 +    private const int WINDOWS_COMMAND_LINE_HEADROOM = 1024;
 +
      private MutationTestResult $result = MutationTestResult::None;
  
      private ?float $start = null;
-@@ -125,11 +139,12 @@
+@@ -125,11 +141,12 @@ class MutationTest
                  // a value starting with `"` as a `"`-delimited regex. On Windows argv[0] is a
                  // batch launcher, and cmd.exe's re-parse leaves the `|` between two or more test
                  // names bare -- it pipes, the child exits without running a test, and
@@ -42,7 +44,7 @@
          );
  
          $this->start = microtime(true);
-@@ -141,14 +156,116 @@
+@@ -141,14 +158,121 @@ class MutationTest
          return true;
      }
  
@@ -76,10 +78,15 @@
 +
 +        $budget = self::WINDOWS_COMMAND_LINE_LIMIT - self::WINDOWS_COMMAND_LINE_HEADROOM;
 +
-+        // Every argument is counted as if quoted and space-separated, which is at least as long
-+        // as what Symfony Process builds from it.
++        // Every argument is counted as if quoted and space-separated, plus what Symfony Process's
++        // Windows escaping adds: `"` becomes `""` (one more), a newline `!LF!` and each of `^`, `%`
++        // and `!` `"^x"` (three more), and a trailing run of backslashes is doubled. Test names
++        // reach the filter, so `100% off!` is a real argument.
 +        $length = static fn (string $candidate): int => array_sum(array_map(
-+            static fn (string $argument): int => strlen($argument) + 3,
++            static fn (string $argument): int => strlen($argument) + 3
++                + substr_count($argument, '"')
++                + 3 * (substr_count($argument, '^') + substr_count($argument, '%') + substr_count($argument, '!') + substr_count($argument, "\n"))
++                + strlen($argument) - strlen(rtrim($argument, '\\')),
 +            [...$command, '--filter='.$candidate],
 +        ));
 +
