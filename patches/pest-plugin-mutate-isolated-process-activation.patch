@@ -31,10 +31,10 @@ index 0000000..8748073
 +    define('PEST_MUTATE_STREAM_WRAPPER_STARTED', true);
 +}
 diff --git a/src/Plugins/Mutate.php b/src/Plugins/Mutate.php
-index 8a3ddc1..d573311 100644
+index 8a3ddc1..783ddb8 100644
 --- a/src/Plugins/Mutate.php
 +++ b/src/Plugins/Mutate.php
-@@ -80,9 +80,32 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+@@ -80,9 +80,40 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
  
      public function boot(): void
      {
@@ -50,9 +50,17 @@ index 8a3ddc1..d573311 100644
 +            {
 +                public function notify(\PHPUnit\Event\TestRunner\ExecutionStarted $event): void
 +                {
-+                    if (! defined('PHPUNIT_COMPOSER_INSTALL') && is_file($autoload = dirname(__DIR__, 4).'/autoload.php')) {
-+                        define('PHPUNIT_COMPOSER_INSTALL', $autoload);
++                    if (defined('PHPUNIT_COMPOSER_INSTALL')) {
++                        return;
 +                    }
++
++                    if (($autoload = Mutate::autoloadFile()) === null) {
++                        fwrite(STDERR, PHP_EOL.'Warning: no Composer autoload.php was found for this mutant child, so an isolated test cannot find PHPUnit\'s classes and the mutant is scored killed.'.PHP_EOL);
++
++                        return;
++                    }
++
++                    define('PHPUNIT_COMPOSER_INSTALL', $autoload);
 +                }
 +            });
 +        }
@@ -67,3 +75,29 @@ index 8a3ddc1..d573311 100644
          }
  
          $this->container->add(MutationTestRunner::class, $runner = new \Pest\Mutate\Tester\MutationTestRunner);
+@@ -102,6 +133,25 @@ class Mutate implements AddsOutput, Bootable, HandlesArguments
+         $this->container->add(CacheInterface::class, new FileStore(dirname(__DIR__, 2).'/.temp/pest-mutate-cache'));
+     }
+ 
++    /**
++     * The autoload.php of the project this process runs in, as Composer registered it, or null.
++     *
++     * Not derived from this file's location: PHP resolves a symlink, so under a symlinked install
++     * (a Composer path repository) `__DIR__` is the link's target and `dirname(__DIR__, 4)` is not
++     * the vendor directory. The registered loaders are keyed by the vendor directory they belong to.
++     * The location is the fallback for a process whose loader is not Composer's.
++     */
++    public static function autoloadFile(): ?string
++    {
++        foreach (array_keys(\Composer\Autoload\ClassLoader::getRegisteredLoaders()) as $vendorDirectory) {
++            if (is_file($autoload = $vendorDirectory.'/autoload.php')) {
++                return $autoload;
++            }
++        }
++
++        return is_file($autoload = dirname(__DIR__, 4).'/autoload.php') ? $autoload : null;
++    }
++
+     /**
+      * {@inheritdoc}
+      */
