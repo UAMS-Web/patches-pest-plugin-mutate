@@ -1,26 +1,35 @@
 diff --git a/src/Support/StreamWrapper.php b/src/Support/StreamWrapper.php
+index f5d0af6..312d503 100644
 --- a/src/Support/StreamWrapper.php
 +++ b/src/Support/StreamWrapper.php
-@@ -290,11 +290,21 @@
+@@ -299,12 +299,25 @@ class StreamWrapper
       */
      private function withOriginalWrapper(callable $callback): mixed
      {
+-        self::disable();
+-
+-        $result = $callback();
 +        // Patchwork chains to this wrapper when it loads after it, and registers itself in front of it.
 +        // Registering this wrapper alone afterwards would leave Patchwork out of every later include,
 +        // so it could not redefine a function. Put Patchwork back in front when it chains to this class.
 +        $patchwork = class_exists(\Patchwork\CodeManipulation\Stream::class, false)
 +            && \Patchwork\CodeManipulation\Stream::getOtherWrapper(null) instanceof self;
-+
-         self::disable();
- 
-         $result = $callback();
  
 -        self::enable();
-+        if ($patchwork) {
-+            \Patchwork\CodeManipulation\Stream::wrap();
-+        } else {
-+            self::enable();
-+        }
++        self::disable();
  
-         return $result;
+-        return $result;
++        // Restore in a finally: a callback that throws (an error handler that turns the warning of
++        // a missing file into an exception) would otherwise leave this wrapper off for the rest of
++        // the process, and the mutation would silently stop being applied.
++        try {
++            return $callback();
++        } finally {
++            if ($patchwork) {
++                \Patchwork\CodeManipulation\Stream::wrap();
++            } else {
++                self::enable();
++            }
++        }
      }
+ }

@@ -33,12 +33,27 @@ $before = $active();
 (new StreamWrapper)->url_stat(__FILE__, 0);
 $after = $active();
 
+// A callback that throws must not leave Patchwork out either: the inner fopen() of stream_open() warns
+// on a missing file, and an error handler that throws escapes withOriginalWrapper().
+set_error_handler(static function (int $number, string $message): never {
+    throw new ErrorException($message, 0, $number);
+});
+
+try {
+    (new StreamWrapper)->stream_open(sys_get_temp_dir().DIRECTORY_SEPARATOR.'mutate-missing-'.bin2hex(random_bytes(4)).'.php', 'r', 0);
+} catch (ErrorException) {
+    // expected
+}
+
+restore_error_handler();
+$afterThrow = $active();
+
 unlink($source);
 unlink($override);
 StreamWrapper::disable();
 
 $failures = 0;
-foreach (['first read' => $before, 'after a pass-through call on the wrapper' => $after] as $what => $got) {
+foreach (['first read' => $before, 'after a pass-through call on the wrapper' => $after, 'after a call that throws' => $afterThrow] as $what => $got) {
     $want = 'Patchwork\CodeManipulation\Stream';
     $ok = $got === $want;
     $failures += $ok ? 0 : 1;
