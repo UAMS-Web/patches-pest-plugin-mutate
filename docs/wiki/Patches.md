@@ -29,7 +29,7 @@ Each entry names the ticket that tracks the upstream fix, or the consumer ticket
 ## What each patch does
 
 1. **Mutant process launch.** Launches each mutant child process, so a run cannot score every mutant killed without executing one.
-2. **Annotation parsing.** Stops three silent `@pest-mutate-ignore` parsing defects that suppressed nothing or the wrong set.
+2. **Annotation parsing.** Stops `@pest-mutate-ignore` parsing defects that suppressed nothing or the wrong set: a bare marker inheriting an earlier marker's names, a marker closed by `*/` or with nothing after its colon matching no mutator, and every annotation mapped to line 1 in a file with LF endings on Windows.
 3. **Windows mutant child.** Lets a mutant child on Windows run its tests and write files, so its failure is a real kill.
 4. **Drop the run filter.** Drops the run's own `--filter`, and the spaced value of a `--coverage` option (`--coverage-filter src`), from each mutant child, so a filtered run cannot score every mutant killed and the value is not read as a test path.
 5. **Windows filter length.** Widens or refuses a mutant child's filter that PCRE cannot compile, or that would pass `cmd.exe`'s command-line limit on Windows, so it cannot score a kill without running a test.
