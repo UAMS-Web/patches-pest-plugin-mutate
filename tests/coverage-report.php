@@ -203,11 +203,16 @@ try {
     // 4b. The run's own --filter (either form) and --coverage options reach neither the run that loads
     // the test files nor the report: a second --filter is refused, and --coverage-php naming the
     // report would write an empty one over it.
-    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage']] as $extra) {
+    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage']] as $extra) {
         [$status, $out] = $pest(['--mutate', '--path=src', ...$extra], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile, 'PEST_MUTATE_SUITE_SECONDS' => '30']);
         $check('a run given a report and '.implode(' ', $extra).' scores the same mutants', $scored($out) === $scored($own) && $status === $ownStatus, 'exit '.var_export($status, true)."\n".$out);
         $check('a run given a report and '.implode(' ', $extra).' leaves the report unchanged', is_file($reportFile) && hash_file('sha256', $reportFile) === $hash);
     }
+
+    // 4c. A run given a report and no suite duration says the time limit is sized from the wrong figure.
+    [, $noSeconds] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile]);
+    $check('a run given a report and no PEST_MUTATE_SUITE_SECONDS warns, naming the variable', str_contains($noSeconds, 'PEST_MUTATE_SUITE_SECONDS is not a number above zero'), $noSeconds);
+    $check('a run given a report and a duration does not warn about it', ! str_contains($given, 'PEST_MUTATE_SUITE_SECONDS is not a number above zero'), $given);
 
     // 5. A report that does not exist fails the run, naming the path.
     $missing = $dir.'/missing.php';

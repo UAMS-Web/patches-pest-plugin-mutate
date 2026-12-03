@@ -98,7 +98,7 @@ PEST_MUTATE_COVERAGE_REPORT=coverage.php PEST_MUTATE_SUITE_SECONDS=600 vendor/bi
 
 - `PEST_MUTATE_COVERAGE_REPORT` is the path of a PHP report as `--coverage-php` writes it. A relative path is read from the working directory. The run loads the test files without running a test, scores mutants from the report, and leaves the file where it is, so any number of runs can load the same one. It needs no coverage driver. The run's own `--filter` and `--coverage*` options are dropped from the run that loads the test files, since a second `--filter` is refused and a `--coverage-php` naming the report would write an empty one over it.
 - A report that does not exist, or cannot be loaded, fails the run with a message naming its path.
-- `PEST_MUTATE_SUITE_SECONDS` is how long the suite takes run serially. The plugin sizes each mutant child's time limit from the initial run's duration, and a run that skips the suite has none; without this variable the limit is sized from the few seconds spent loading the test files.
+- `PEST_MUTATE_SUITE_SECONDS` is how long the suite takes run serially. The plugin sizes each mutant child's time limit from the initial run's duration, and a run that skips the suite has none; without this variable the limit is sized from the few seconds spent loading the test files, and the run prints a warning saying so.
 - The report is not checked against the source or the tests. Produce it from the same code the run mutates.
 - With `PEST_MUTATE_COVERAGE_REPORT` unset, a run behaves as `5.0.2` does: it runs the suite under coverage and removes its own report.
 
