@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+// Drives the real MutationTest::start() of the patched tree and reads the arguments it gave the
+// mutant child, for a run started with each option a child must not inherit and each it must.
+// Run by tests/check.sh with the patched tree's autoloader already loaded. Exits 0 when every
+// case holds, 1 otherwise. See UAMS-Web/patches-pest-plugin-mutate#162.
+
+use Pest\Mutate\Mutation;
+use Pest\Mutate\MutationTest;
+use Pest\Mutate\Repositories\TelemetryRepository;
+use Pest\Mutate\Support\Configuration\Configuration;
+use Pest\Support\Container;
+use Symfony\Component\Finder\SplFileInfo;
+use Symfony\Component\Process\Process;
+
+$failures = 0;
+
+$expect = static function (string $what, bool $ok, string $detail = '') use (&$failures): void {
+    $failures += $ok ? 0 : 1;
+    fwrite(STDOUT, sprintf("%s  %s%s\n", $ok ? 'ok  ' : 'FAIL', $what, $ok || $detail === '' ? '' : ": $detail"));
+};
+
+/**
+ * The arguments a child is given for a run started with $arguments, after the interpreter and
+ * the stand-in script that begin every command here.
+ *
+ * @param  array<int, string>  $arguments
+ * @return array<int, string>
+ */
+$child = static function (array $arguments): array {
+    $telemetry = new TelemetryRepository;
+    $telemetry->initialTestSuiteDuration(1.0);
+    Container::getInstance()->add(TelemetryRepository::class, $telemetry);
+
+    $path = __FILE__;
+    $mutation = new Mutation(new SplFileInfo($path, '', basename($path)), 'id', 'mutator', 1, 1, '', $path);
+    $configuration = new Configuration(false, [], [], [], [], false, 1, false, null, false, false, false, null, false, false);
+
+    $test = new MutationTest($mutation);
+    $covered = [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]];
+    $test->start($covered, $configuration, [PHP_BINARY, '-r', 'sleep(30);', ...$arguments]);
+
+    $process = (new ReflectionProperty(MutationTest::class, 'process'))->getValue($test);
+    $command = (new ReflectionProperty(Process::class, 'commandline'))->getValue($process);
+    $process->stop(0);
+
+    // The three leading arguments are the interpreter, `-r` and the script, then what the run was given.
+    return array_slice($command, 3);
+};
+
+// What the run's own arguments leave in the child, ignoring the arguments the plugin adds itself.
+$left = static function (array $arguments) use ($child): array {
+    $got = $child($arguments);
+
+    return array_values(array_filter($arguments, static fn (string $a): bool => in_array($a, $got, true)));
+};
+
+$filters = static fn (array $got): int => count(array_filter($got, static fn (string $a): bool => str_starts_with($a, '--filter')));
+
+// The run's own filter: the child carries its own, once.
+foreach ([['--filter=adds'], ['--filter', 'adds'], ['--filter']] as $given) {
+    $got = $child($given);
+    $expect('a run given `'.implode(' ', $given).'` leaves the child one --filter of its own', $filters($got) === 1 && ! in_array('adds', $got, true), implode(' ', $got));
+}
+
+// The parallel runner's options, with their value as the next argument or after an equals sign.
+foreach ([
+    ['--max-batch-size', '10'], ['--max-batch-size=10'], ['--max-processes', '2'], ['--max-processes=2'],
+    ['--passthru-php', '-d x=1'], ['--passthru-php=-d x=1'], ['--processes', '4'], ['--processes=4'],
+    ['--runner', 'WrapperRunner'], ['--runner=WrapperRunner'], ['--tmp-dir', 'x'], ['--tmp-dir=x'],
+    ['--shard-test-distribution', 'round-robin'], ['--shard-test-distribution=round-robin'],
+    ['--shard-test-distribution-seed', '1'], ['--shard-test-distribution-seed=1'],
+    ['-m', '3'], ['-m3'], ['--functional'], ['--no-test-tokens'], ['--verbose'],
+] as $given) {
+    $got = $child([...$given, 'tests/Unit']);
+    $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
+}
+
+// What it must keep: an option that merely starts like one dropped, a shard, a stop option and a path.
+foreach ([['--shard=1/2'], ['--stop-on-failure'], ['--mutate-more'], ['tests/Unit'], ['--min=80']] as $given) {
+    $expect('the child keeps `'.implode(' ', $given).'`', $left($given) === $given, implode(' ', $child($given)));
+}
+
+// The coverage options: the option goes, and its value goes with it, so the value is not read as a test path.
+foreach ([
+    ['--coverage'], ['--coverage-text'], ['--coverage-php=r.php'], ['--coverage-html=out'],
+    ['--coverage-php', 'r.php'], ['--coverage-html', 'out'], ['--coverage-clover', 'c.xml'], ['--coverage-cobertura', 'c.xml'],
+    ['--coverage-crap4j', 'c.xml'], ['--coverage-xml', 'out'], ['--coverage-filter', 'src'],
+] as $given) {
+    $got = $child([...$given, 'tests/Unit']);
+    $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
+}
+
+// An argument after a bare `--coverage-text` or `--coverage` is not its value.
+foreach (['--coverage', '--coverage-text'] as $bare) {
+    $expect('`'.$bare.' tests/Unit` keeps tests/Unit', in_array('tests/Unit', $child([$bare, 'tests/Unit']), true));
+}
+
+exit($failures === 0 ? 0 : 1);
