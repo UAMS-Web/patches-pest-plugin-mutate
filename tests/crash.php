@@ -85,6 +85,31 @@ $started = "Test Runner Started\nTest Prepared (Tests\ExampleTest::test_it)\n";
 $expect('silent exit while a test runs (scored a kill)', 'Tested', $scored($events($started).' exit(2);'));
 // A control: the same silent exit before any test started names no test, so it stays untested.
 $expect('silent exit before any test started', 'Untested', $scored($events("Test Runner Started\nTest Suite Loaded (1 tests)\n").' exit(2);'));
+// The events file is removed as soon as it has been read, while the mutant still exists, and not left for the
+// destructor: a run that ends without destructors (a cancelled CI job) would otherwise leave one per mutant scored.
+$eventsFileAfterScoring = static function (string $code): string {
+    $telemetry = new TelemetryRepository;
+    $telemetry->initialTestSuiteDuration(3.9);
+    Container::getInstance()->add(TelemetryRepository::class, $telemetry);
+
+    $path = __FILE__;
+    $mutation = new Mutation(new SplFileInfo($path, '', basename($path)), 'id', 'mutator', 1, 1, '', $path);
+    $configuration = new Configuration(false, [], [], [], [], false, 1, false, null, false, false, false, null, false, false);
+
+    $test = new MutationTest($mutation);
+    $covered = [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]];
+    $test->start($covered, $configuration, [PHP_BINARY, '-r', $code, '--']);
+
+    for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
+        usleep(50_000);
+    }
+
+    $events = (new ReflectionProperty(MutationTest::class, 'reportPath'))->getValue($test).'.events';
+
+    return file_exists($events) ? 'left behind' : 'removed';
+};
+$expect('the events file is removed once read', 'removed', $eventsFileAfterScoring($events($started).' exit(2);'));
+
 // Every test that started also finished, so the silent exit is not inside one: untested.
 $expect('silent exit after every test finished', 'Untested', $scored($events($started."Test Finished (Tests\ExampleTest::test_it)\n").' exit(2);'));
 

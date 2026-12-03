@@ -98,6 +98,28 @@ foreach ([
     $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
 }
 
+// Every coverage option PHPUnit takes a value for (`name=`, not the optional `name==` of `--coverage-text`),
+// read from its own option table, so an option a later PHPUnit adds is caught here and not by a mutant run.
+$long = (new ReflectionClassConstant(PHPUnit\TextUI\CliArguments\Builder::class, 'LONG_OPTIONS'))->getValue();
+$valued = array_values(array_filter($long, static fn (string $option): bool => preg_match('/^coverage-[a-z0-9-]+=$/', $option) === 1));
+$expect('PHPUnit has coverage options that take a value, including openclover', count($valued) >= 7 && in_array('coverage-openclover=', $valued, true), implode(' ', $valued));
+foreach ($valued as $option) {
+    $name = '--'.rtrim($option, '=');
+    foreach ([[$name, 'out.value'], [$name.'=out.value']] as $given) {
+        $got = $child([...$given, 'tests/Unit']);
+        $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && ! in_array('out.value', $got, true) && in_array('tests/Unit', $got, true), implode(' ', $got));
+    }
+}
+
+// The run's own report and event log: the child writes its own of each, and PHPUnit refuses either twice.
+foreach (['--log-junit', '--log-events-text'] as $option) {
+    foreach ([[$option, 'run.out'], [$option.'=run.out']] as $given) {
+        $got = $child([...$given, 'tests/Unit']);
+        $ours = array_values(array_filter($got, static fn (string $a): bool => str_starts_with($a, $option.'=') || $a === $option));
+        $expect('the child does not inherit `'.implode(' ', $given).'` and has exactly one `'.$option.'` of its own', count($ours) === 1 && ! in_array('run.out', $got, true) && $ours[0] !== $option.'=run.out' && in_array('tests/Unit', $got, true), implode(' ', $got));
+    }
+}
+
 // An argument after a bare `--coverage-text` or `--coverage` is not its value.
 foreach (['--coverage', '--coverage-text'] as $bare) {
     $expect('`'.$bare.' tests/Unit` keeps tests/Unit', in_array('tests/Unit', $child([$bare, 'tests/Unit']), true));
