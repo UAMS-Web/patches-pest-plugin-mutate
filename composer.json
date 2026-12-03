@@ -69,7 +69,7 @@
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-url-stat-unreadable.patch"
         },
         {
-          "description": "Give a mutant child the autoloader path PHPUnit needs to start a test run in a separate process, so such a test is no longer scored killed for failing to start, and start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, once the project lists `src/Autoload.php` under its root `autoload.files`, so an isolated test sees the mutated source; a stale or empty variable no longer stops a process that loads that file (temporary; see UAMS-Web/UAMSWP-Logo-List#82, UAMS-Web/patches-pest-plugin-mutate#125). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own",
+          "description": "Give a mutant child the autoloader path PHPUnit needs (the one Composer registered, so a symlinked install works) to start a test run in a separate process, so such a test is no longer scored killed for failing to start, and start the mutation stream wrapper in an isolated PHPUnit child, which has no Pest kernel and so never runs `Mutate::boot()`, once the project lists `src/Autoload.php` under its root `autoload.files`, so an isolated test sees the mutated source; a stale or empty variable no longer stops a process that loads that file (temporary; see UAMS-Web/UAMSWP-Logo-List#82, UAMS-Web/patches-pest-plugin-mutate#125). Split from the no-test check in UAMS-Web/patches-pest-plugin-mutate#92, so each is reported and retired on its own",
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-isolated-process-activation.patch"
         },
         {
