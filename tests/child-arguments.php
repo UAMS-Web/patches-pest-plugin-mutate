@@ -59,6 +59,11 @@ $left = static function (array $arguments) use ($child): array {
 
 $filters = static fn (array $got): int => count(array_filter($got, static fn (string $a): bool => str_starts_with($a, '--filter')));
 
+// The child's own filter carries its value as it is: a quote around it would be passed on to PHPUnit
+// as part of the pattern, and a pattern that begins with a quote is read as a quote-delimited regex.
+$own = array_values(array_filter($child([]), static fn (string $a): bool => str_starts_with($a, '--filter')));
+$expect('the child filter is `--filter=` and the pattern, without quotes', $own === ['--filter=ExampleTest::(.*)test_it'], implode(' ', $own));
+
 // The run's own filter: the child carries its own, once.
 foreach ([['--filter=adds'], ['--filter', 'adds'], ['--filter']] as $given) {
     $got = $child($given);
