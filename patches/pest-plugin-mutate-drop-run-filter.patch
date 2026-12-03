@@ -1,9 +1,45 @@
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -87,6 +87,34 @@
-         // remove coverage arguments from the original arguments
-         $filteredArguments = array_filter($originalArguments, fn (string $argument): bool => ! str_starts_with($argument, '--coverage'));
+@@ -84,8 +84,67 @@ class MutationTest
+             $envs['LARAVEL_PARALLEL_TESTING'] = '1';
+         }
  
+-        // remove coverage arguments from the original arguments
+-        $filteredArguments = array_filter($originalArguments, fn (string $argument): bool => ! str_starts_with($argument, '--coverage'));
++        // remove coverage arguments from the original arguments, and the value of one given as the
++        // next argument (`--coverage-filter src`), which would otherwise reach the child as a test
++        // path: it reports "No tests found" and the mutant is scored untested.
++        $coverageValueOptions = [
++            '--coverage-clover',
++            '--coverage-cobertura',
++            '--coverage-crap4j',
++            '--coverage-filter',
++            '--coverage-html',
++            '--coverage-php',
++            '--coverage-xml',
++        ];
++        $filteredArguments = [];
++        $skipCoverageValue = false;
++        foreach ($originalArguments as $argument) {
++            if ($skipCoverageValue) {
++                $skipCoverageValue = false;
++
++                continue;
++            }
++
++            if (in_array($argument, $coverageValueOptions, true)) {
++                $skipCoverageValue = true;
++
++                continue;
++            }
++
++            if (str_starts_with($argument, '--coverage')) {
++                continue;
++            }
++
++            $filteredArguments[] = $argument;
++        }
++
 +        // Drop the run's own --filter as well. The child gets its own --filter below, and PHPUnit
 +        // warns "Option --filter cannot be used more than once" and exits 1 even when every test
 +        // passes, so hasFinished() scored every mutant of a `--filter` run killed. The covering
@@ -31,7 +67,6 @@
 +            $withoutRunFilter[] = $argument;
 +        }
 +        $filteredArguments = $withoutRunFilter;
-+
+ 
          // TODO: filter arguments to remove unnecessary stuff (Teamcity, Coverage, etc.)
          $process = new Process(
-             command: [
