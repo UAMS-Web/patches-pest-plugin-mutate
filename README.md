@@ -22,7 +22,17 @@ composer require --no-plugins uams-web/patches-pest-plugin-mutate:^1.0
 
 A package that another repository installs requires it with `--dev` and lists the patch files in its own root `patches.json`. The full procedure, including `composer patches-relock` and `composer patches-repatch`, is the `upstream-patch-lifecycle` skill's *Moving a consumer to the package*.
 
-Patch paths are relative to the consumer's root and start `vendor/uams-web/patches-pest-plugin-mutate/patches/`, so a consumer with a non-default `vendor-dir` is not covered.
+Patch paths are relative to the consumer's root. The paths in this package's `composer.json` start `vendor/uams-web/patches-pest-plugin-mutate/patches/`, so a consumer whose `config.vendor-dir` is not `vendor` lists the patches in its own root `patches.json` instead, every path starting with its own vendor directory (`vendor-dev/uams-web/patches-pest-plugin-mutate/patches/...` for `vendor-dev`), in the order `composer.json` lists them. An application that requires the package in `require` with such a layout also sets `ignore-dependency-patches`, so the `vendor/` paths in this package's `composer.json` are not read as well:
+
+```json
+"extra": {
+  "composer-patches": {
+    "ignore-dependency-patches": ["uams-web/patches-pest-plugin-mutate"]
+  }
+}
+```
+
+`tests/consumer.sh` installs the package into a scratch consumer with either layout, runs `composer patches-relock` and `composer patches-repatch`, and checks that all 17 patches apply from the consumer's vendor directory in order.
 
 ## Patches
 

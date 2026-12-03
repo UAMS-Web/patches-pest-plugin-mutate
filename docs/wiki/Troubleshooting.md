@@ -27,7 +27,7 @@ Written against v1.6.2.
 
 **Cause:** patch paths start `vendor/uams-web/patches-pest-plugin-mutate/patches/`, which assumes the default `vendor-dir`.
 
-**Fix:** none in this package. A consumer with another `vendor-dir` is not covered.
+**Fix:** list the patches in the consumer's root `patches.json`, every path starting with the consumer's own vendor directory, in the order [Patches](Patches.md) gives; an application that requires the package in `require` also sets `extra.composer-patches.ignore-dependency-patches` to `["uams-web/patches-pest-plugin-mutate"]`. See [Using the patches](Using-the-patches.md), then re-lock and re-patch.
 
 ## The check fails after a patch changes
 

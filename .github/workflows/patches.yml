@@ -34,3 +34,7 @@ jobs:
       - run: node scripts/check-patch-descriptions.mjs
       - run: node .claude/skills/decision-log/scripts/check-decision-log-order.mjs
       - run: bash tests/check.sh
+      - run: bash tests/consumer.sh
+      - run: bash tests/consumer.sh vendor-dev
+      - run: bash tests/consumer.sh vendor require
+      - run: bash tests/consumer.sh vendor-dev require
