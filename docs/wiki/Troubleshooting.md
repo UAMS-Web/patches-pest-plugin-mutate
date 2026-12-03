@@ -4,6 +4,8 @@ Written against v1.6.3.
 - [The patches are not picked up from the package](#the-patches-are-not-picked-up-from-the-package)
 - [A non-default vendor directory](#a-non-default-vendor-directory)
 - [The check fails after a patch changes](#the-check-fails-after-a-patch-changes)
+- [Files with a `.tmp` name in `.temp/mutations`](#files-with-a-tmp-name-in-tempmutations)
+- [A run given a literal `--` fails to start](#a-run-given-a-literal----fails-to-start)
 
 ## A patch does not apply
 
@@ -47,7 +49,7 @@ Written against v1.6.3.
 
 ## A run given a literal `--` fails to start
 
-**Symptom:** `pest -- tests/CalcTest.php`, with or without `--mutate`, exits 2 with `Test file "--cache-result" not found` (with `--mutate`, `Test file "--coverage-php=..." not found` first).
+**Symptom:** `pest -- tests/CalcTest.php`, with or without `--mutate`, exits 2 with `Test file "--<option>" not found`. The option named is the first one appended, which depends on the project's configuration: `--cache-result` when `phpunit.xml` sets `cacheDirectory`, `--cache-directory` when it does not, and `--coverage-php=...` under `--mutate`.
 
 **Cause:** Pest and the mutation plugin append their own options after the run's arguments, so after a `--`, where PHPUnit reads them as test paths. Pest itself does this without `--mutate` (measured on Windows with Pest 5 and this patch set), so the patches do not change it.
 
