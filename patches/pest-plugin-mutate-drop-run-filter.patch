@@ -1,6 +1,6 @@
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -84,8 +84,69 @@ class MutationTest
+@@ -84,8 +84,101 @@ class MutationTest
              $envs['LARAVEL_PARALLEL_TESTING'] = '1';
          }
  
@@ -9,6 +9,38 @@
 +        // remove coverage arguments from the original arguments, and the value of one given as the
 +        // next argument (`--coverage-filter src`), which would otherwise reach the child as a test
 +        // path: it reports "No tests found" and the mutant is scored untested.
++        // Whether an argument names one of the long $options, spelled out or abbreviated the way PHPUnit's parser accepts
++        // (`--fil` for `--filter`): a prefix that leaves exactly one of them. With $joined the value is in the argument
++        // (`--fil=x`), without it the value is the next argument. A prefix of several options is ambiguous and PHPUnit
++        // refuses it, and a bare `--coverage` is such a prefix, so neither is taken for a valued option. See
++        // UAMS-Web/patches-pest-plugin-mutate#188.
++        $namesOption = static function (string $argument, array $options, bool $joined = false): bool {
++            $at = strpos($argument, '=');
++
++            if (($at !== false) !== $joined) {
++                return false;
++            }
++
++            $name = $at === false ? $argument : substr($argument, 0, $at);
++
++            if (! str_starts_with($name, '--') || strlen($name) < 5) {
++                return false;
++            }
++
++            $matches = 0;
++
++            foreach ($options as $option) {
++                if ($option === $name) {
++                    return true;
++                }
++
++                if (str_starts_with($option, $name)) {
++                    $matches++;
++                }
++            }
++
++            return $matches === 1;
++        };
 +        $coverageValueOptions = [
 +            '--coverage-clover',
 +            '--coverage-cobertura',
@@ -29,7 +61,7 @@
 +                continue;
 +            }
 +
-+            if (in_array($argument, $coverageValueOptions, true)) {
++            if ($namesOption($argument, $coverageValueOptions)) {
 +                $skipCoverageValue = true;
 +
 +                continue;
@@ -56,13 +88,13 @@
 +                continue;
 +            }
 +
-+            if ($argument === '--filter') {
++            if ($namesOption($argument, ['--filter'])) {
 +                $skipValue = true;
 +
 +                continue;
 +            }
 +
-+            if (str_starts_with($argument, '--filter=')) {
++            if ($namesOption($argument, ['--filter'], true)) {
 +                continue;
 +            }
 +

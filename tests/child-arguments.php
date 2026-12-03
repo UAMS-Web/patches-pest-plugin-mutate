@@ -120,6 +120,34 @@ foreach (['--log-junit', '--log-events-text'] as $option) {
     }
 }
 
+// PHPUnit's parser accepts any unique prefix of a long option, and counts a repeated option by its full name, so an abbreviated
+// form kept in the child would sit beside the child's own. Fixed forms first (`--coverage-jsonl` is only in newer PHPUnit's
+// table, so the loop below cannot reach it on an older one), then every unique prefix of each stripped option from the table.
+foreach ([
+    [['--fil=adds'], 'adds'], [['--fil', 'adds'], 'adds'],
+    [['--log-ju=r.xml'], 'r.xml'], [['--log-ju', 'r.xml'], 'r.xml'],
+    [['--log-events-t=run.txt'], 'run.txt'], [['--log-events-t', 'run.txt'], 'run.txt'],
+    [['--coverage-htm', 'out.value'], 'out.value'], [['--coverage-jsonl', 'out.value'], 'out.value'], [['--coverage-jsonl=out.value'], 'out.value'],
+] as [$given, $value]) {
+    $got = $child([...$given, 'tests/Unit']);
+    $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && ! in_array($value, $got, true) && in_array('tests/Unit', $got, true), implode(' ', $got));
+}
+
+$names = array_map(static fn (string $option): string => '--'.rtrim($option, '='), $long);
+foreach (['--filter', '--log-junit', '--log-events-text'] as $full) {
+    for ($length = 5; $length < strlen($full); $length++) {
+        $prefix = substr($full, 0, $length);
+        $owners = array_filter($names, static fn (string $name): bool => str_starts_with($name, $prefix));
+        if ($owners !== [$full] && array_values($owners) !== [$full]) {
+            continue;
+        }
+        foreach ([[$prefix.'=run.out'], [$prefix, 'run.out']] as $given) {
+            $got = $child([...$given, 'tests/Unit']);
+            $expect('the child does not inherit the abbreviation `'.implode(' ', $given).'`', array_values(array_intersect($got, $given)) === [] && ! in_array('run.out', $got, true) && in_array('tests/Unit', $got, true), implode(' ', $got));
+        }
+    }
+}
+
 // An argument after a bare `--coverage-text` or `--coverage` is not its value.
 foreach (['--coverage', '--coverage-text'] as $bare) {
     $expect('`'.$bare.' tests/Unit` keeps tests/Unit', in_array('tests/Unit', $child([$bare, 'tests/Unit']), true));
