@@ -1,8 +1,8 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index df1146b..d93c1ce 100644
+index 13b11e0..f1a4ec6 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -283,7 +283,7 @@ class MutationTest
+@@ -285,7 +285,7 @@ class MutationTest
                  '--log-junit='.$this->reportPath,
              ],
              env: $envs,
@@ -11,7 +11,7 @@ index df1146b..d93c1ce 100644
          );
  
          $this->start = microtime(true);
-@@ -404,6 +404,75 @@ class MutationTest
+@@ -406,6 +406,75 @@ class MutationTest
          return $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
      }
  
@@ -33,8 +33,8 @@ index df1146b..d93c1ce 100644
 +     * count has to be the one the initial run used.
 +     *
 +     * With the mutant-timeout-retry patch applied too, such a mutant overruns the limit on its first
-+     * attempt and on the second, and a third run without the mutation then starts, so it costs about
-+     * 2N times the plugin's limit, and about 3N if that run overruns as well.
++     * attempt and on the second, and a third run without the mutation then starts, so it costs
++     * between 2N and 3N times the plugin's limit: 2N when that run is short, 3N when it overruns as well.
 +     */
 +    public static function serialBasis(float $initialTestSuiteDuration, int $processes): float
 +    {
