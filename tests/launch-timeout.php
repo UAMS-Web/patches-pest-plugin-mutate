@@ -5,8 +5,8 @@ declare(strict_types=1);
 // Drives the patched MutationTest through launches that pass the child's limit. Process::start() ends by checking the limit and
 // throws when it has passed, which a loaded machine can do. A test cannot slow proc_open() itself, so this loads Symfony's own
 // Process with one line added before that last check: a launch picked to overrun has its start time moved back past the limit.
-// Run by tests/check.sh with the patched tree's autoloader already loaded. Exits 0 when every case holds, 1 otherwise. The one
-// real timeout takes 5 s.
+// Run by tests/check.sh with the patched tree's autoloader already loaded. Exits 0 when every case holds, 1 otherwise. Three
+// cases also wait out a real 5 s limit.
 // See UAMS-Web/patches-pest-plugin-mutate#204.
 
 use Composer\Autoload\ClassLoader;
@@ -95,5 +95,16 @@ $expect('first launch overruns, the second attempt passes', 'Untested', $scored(
 $expect('both mutated launches overrun, the run without the mutation passes', 'Untested', $scored($passes, [true, true]));
 $expect('all three launches overrun', 'Untested', $scored($passes, [true, true, true]));
 $expect('first launch overruns, the second attempt hangs, the run without the mutation passes', 'Untested', $scored($hangsWhileMutated, [true]));
+$expect('only the second launch overruns, the run without the mutation passes', 'Untested', $scored($hangsWhileMutated, [false, true]));
+
+// The first attempt writes a report with a testcase and then runs past the limit; the second ends without opening it. The second
+// must not be scored from the first one's report, so it ran no test and is untested, not a kill.
+$marker = sys_get_temp_dir().DIRECTORY_SEPARATOR.'pest-mutate-launch-marker-'.getmypid();
+@unlink($marker);
+$expect('report of a timed out attempt is not read by the next attempt', 'Untested', $scored(
+    '$m = '.var_export($marker, true).'; if (! file_exists($m)) { touch($m); foreach ($argv as $a) { if (str_starts_with($a, "--log-junit=")) { file_put_contents(substr($a, 12), "<testsuites><testsuite><testcase name=\\"t\\"/></testsuite></testsuites>"); } } sleep(30); } exit(255);',
+    []
+));
+@unlink($marker);
 
 exit($failures === 0 ? 0 : 1);

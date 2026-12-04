@@ -1,5 +1,5 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index ce4bcf3..dfe39ff 100644
+index ce4bcf3..477ddb0 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
 @@ -43,6 +43,18 @@ class MutationTest
@@ -21,7 +21,7 @@ index ce4bcf3..dfe39ff 100644
      public function __construct(public readonly Mutation $mutation) {}
  
      public function __destruct()
-@@ -334,11 +346,29 @@ class MutationTest
+@@ -334,11 +346,32 @@ class MutationTest
  
          $this->start = microtime(true);
  
@@ -44,6 +44,9 @@ index ce4bcf3..dfe39ff 100644
          $this->process = $process;
  
 -        return true;
++        // A report an earlier attempt wrote is not this one's: a child that ends without opening it would be scored from it.
++        file_put_contents($this->reportPath, '');
++
 +        try {
 +            $process->start(null, $env);
 +        } catch (ProcessTimedOutException) {
@@ -53,7 +56,7 @@ index ce4bcf3..dfe39ff 100644
      }
  
      /**
-@@ -530,16 +560,82 @@ class MutationTest
+@@ -530,16 +563,82 @@ class MutationTest
      public function hasFinished(): bool
      {
          try {
@@ -103,12 +106,12 @@ index ce4bcf3..dfe39ff 100644
              unlink($this->reportPath);
 -            $this->updateResult(MutationTestResult::Timeout);
 +            $this->updateResult(MutationTestResult::Untested);
-+
+ 
+-            Facade::instance()->emitter()->mutationTimedOut($this);
 +            Facade::instance()->emitter()->mutationEscaped($this);
 +
 +            $this->finish = microtime(true);
- 
--            Facade::instance()->emitter()->mutationTimedOut($this);
++
 +            return true;
 +        }
 +
