@@ -1,8 +1,8 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index 32935b8..607d510 100644
+index ce4bcf3..dfe39ff 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -41,6 +41,12 @@ class MutationTest
+@@ -43,6 +43,18 @@ class MutationTest
  
      private string $reportPath;
  
@@ -12,10 +12,60 @@ index 32935b8..607d510 100644
 +    /** Whether this child has timed out twice and been run a third time without the mutation. See UAMS-Web/patches-pest-plugin-mutate#56. */
 +    private bool $checkedWithoutMutation = false;
 +
++    /** Whether the launch just made passed the child's limit before it returned, which hasFinished() handles as a timeout. */
++    private bool $timedOutAtLaunch = false;
++
++    /** Whether a launch with the mutation on did, so no timeout is scored for this mutant. See UAMS-Web/patches-pest-plugin-mutate#204. */
++    private bool $mutatedLaunchOverran = false;
++
      public function __construct(public readonly Mutation $mutation) {}
  
      public function __destruct()
-@@ -448,10 +454,70 @@ class MutationTest
+@@ -334,11 +346,29 @@ class MutationTest
+ 
+         $this->start = microtime(true);
+ 
+-        $process->start();
++        $this->launch($process);
++
++        return true;
++    }
+ 
++    /**
++     * Starts $process as the mutant's child. Process::start() ends by checking the limit, so on a loaded machine a launch
++     * can pass it and throw, with the child already stopped. That is recorded for hasFinished() instead of ending the run.
++     * The slow launch says nothing about the mutant, so it is never the grounds for scoring a timeout. See
++     * UAMS-Web/patches-pest-plugin-mutate#204.
++     *
++     * @param  array<string, string|false>  $env
++     */
++    private function launch(Process $process, array $env = []): void
++    {
+         $this->process = $process;
+ 
+-        return true;
++        try {
++            $process->start(null, $env);
++        } catch (ProcessTimedOutException) {
++            $this->timedOutAtLaunch = true;
++            $this->mutatedLaunchOverran = $this->mutatedLaunchOverran || ! $this->checkedWithoutMutation;
++        }
+     }
+ 
+     /**
+@@ -530,16 +560,82 @@ class MutationTest
+     public function hasFinished(): bool
+     {
+         try {
++            if ($this->timedOutAtLaunch) {
++                $this->timedOutAtLaunch = false;
++
++                throw new ProcessTimedOutException($this->process, ProcessTimedOutException::TYPE_GENERAL);
++            }
++
+             if ($this->process->isRunning()) {
+                 $this->process->checkTimeout();
+ 
                  return false;
              }
          } catch (ProcessTimedOutException) {
@@ -28,7 +78,7 @@ index 32935b8..607d510 100644
 +                // The events file of the attempt that timed out is not the next attempt's: a child that
 +                // ends before PHPUnit removes it would otherwise be read as having run a test.
 +                @unlink($this->reportPath.'.events');
-+                $this->process = $this->process->restart();
++                $this->launch(clone $this->process);
 +
 +                return false;
 +            }
@@ -42,7 +92,7 @@ index 32935b8..607d510 100644
 +            if (! $this->checkedWithoutMutation) {
 +                $this->checkedWithoutMutation = true;
 +                @unlink($this->reportPath.'.events');
-+                $this->process = $this->process->restart(null, [
++                $this->launch(clone $this->process, [
 +                    Mutate::ENV_MUTATION_TESTING => false,
 +                    Mutate::ENV_MUTATION_FILE => false,
 +                ]);
@@ -53,12 +103,12 @@ index 32935b8..607d510 100644
              unlink($this->reportPath);
 -            $this->updateResult(MutationTestResult::Timeout);
 +            $this->updateResult(MutationTestResult::Untested);
- 
--            Facade::instance()->emitter()->mutationTimedOut($this);
++
 +            Facade::instance()->emitter()->mutationEscaped($this);
 +
 +            $this->finish = microtime(true);
-+
+ 
+-            Facade::instance()->emitter()->mutationTimedOut($this);
 +            return true;
 +        }
 +
@@ -76,7 +126,7 @@ index 32935b8..607d510 100644
 +                && $document->loadXML($report, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)
 +                && $document->getElementsByTagName('testcase')->length > 0;
 +
-+            if ($passed) {
++            if ($passed && ! $this->mutatedLaunchOverran) {
 +                $this->updateResult(MutationTestResult::Timeout);
 +
 +                Facade::instance()->emitter()->mutationTimedOut($this);
