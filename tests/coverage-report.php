@@ -68,7 +68,9 @@ if (! extension_loaded('pcov') && ! extension_loaded('xdebug')) {
 }
 
 $vendor = dirname((string) (new ReflectionClass(Composer\Autoload\ClassLoader::class))->getFileName(), 2);
-$dir = sys_get_temp_dir().'/mutate-report-'.bin2hex(random_bytes(4));
+// The run reports the real path of the directory, which differs from sys_get_temp_dir() where that is reached through a
+// symlink (/var/tmp is /private/var/tmp on macOS), so the path the checks look for is built from the real one.
+$dir = (realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()).'/mutate-report-'.bin2hex(random_bytes(4));
 $reportFile = $dir.'/report.php';
 $marker = $dir.'/suite-ran.txt';
 // Where a run that collects its own coverage writes it, and then removes it.
