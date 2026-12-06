@@ -10,7 +10,7 @@
 +                // a value starting with `"` as a `"`-delimited regex. On Windows argv[0] is a
 +                // batch launcher, and cmd.exe's re-parse leaves the `|` between two or more test
 +                // names bare -- it pipes, the child exits without running a test, and
-+                // hasFinished() scores it killed. See uams-statamic#2524.
++                // hasFinished() scores it killed. See UAMS-Web/uams-statamic-archive#2524.
 +                '--filter='.implode('|', $filters),
              ],
              env: $envs,
@@ -26,7 +26,7 @@
 +        // mutant child fail on Windows, where flock() is a mandatory byte-range lock and a
 +        // shared lock denies writes even through the handle holding it. PHP first calls this
 +        // with 0 to ask whether the stream supports locking, which flock() rejects, so answer
-+        // that probe directly. See uams-statamic#2524.
++        // that probe directly. See UAMS-Web/uams-statamic-archive#2524.
 +        if ($operation === 0) {
 +            return true;
 +        }

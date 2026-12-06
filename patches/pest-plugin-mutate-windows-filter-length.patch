@@ -32,9 +32,9 @@
                  // a value starting with `"` as a `"`-delimited regex. On Windows argv[0] is a
                  // batch launcher, and cmd.exe's re-parse leaves the `|` between two or more test
                  // names bare -- it pipes, the child exits without running a test, and
--                // hasFinished() scores it killed. See uams-statamic#2524.
+-                // hasFinished() scores it killed. See UAMS-Web/uams-statamic-archive#2524.
 -                '--filter='.implode('|', $filters),
-+                // hasFinished() scores it killed. See uams-statamic#2524. The filter is kept in
++                // hasFinished() scores it killed. See UAMS-Web/uams-statamic-archive#2524. The filter is kept in
 +                // $filter so the time limit below can tell whether it was widened (#3202).
 +                '--filter='.($filter = self::childFilter($filters, [...$filteredArguments, '--bail'], DIRECTORY_SEPARATOR === '\\', $this->mutation->file->getRealPath().':'.$this->mutation->startLine)),
              ],
@@ -56,11 +56,11 @@
 +     * ways, and each ends in a mutant scored killed without running a test:
 +     *
 +     * - On Windows, the child's command line passes cmd.exe's limit. That child exits 1 without
-+     *   running a test. See uams-statamic#2578.
++     *   running a test. See UAMS-Web/uams-statamic-archive#2578.
 +     * - On every platform, the joined pattern passes PCRE's compiled-size limit. PHPUnit wraps
 +     *   the filter as `{<filter>}i` (CompiledNameFilter::from()) and matches with `@preg_match`,
 +     *   so a pattern that does not compile matches no test name: the child prints "No tests
-+     *   found." and exits 1. See uams-statamic#3114.
++     *   found." and exits 1. See UAMS-Web/uams-statamic-archive#3114.
 +     *
 +     * hasFinished() reads any non-zero exit as a kill. So a filter that does not fit or does not
 +     * compile is widened to the covering test CLASSES, which only adds tests that exercise the
@@ -118,7 +118,7 @@
 +            throw new RuntimeException(sprintf(
 +                'Cannot test the mutant at %s on Windows: its %d covering tests, even named by class, make a '
 +                .'command line of about %d characters, and cmd.exe accepts at most %d. Scoring it would '
-+                .'report a kill without running a test. See uams-statamic#2578.',
++                .'report a kill without running a test. See UAMS-Web/uams-statamic-archive#2578.',
 +                $mutant,
 +                count($filters),
 +                $length($classes),
@@ -130,7 +130,7 @@
 +            throw new RuntimeException(sprintf(
 +                'Cannot test the mutant at %s: its %d covering tests, even named by class, make a filter '
 +                .'of %d characters that PCRE cannot compile. Scoring it would report a kill without '
-+                .'running a test. See uams-statamic#3114.',
++                .'running a test. See UAMS-Web/uams-statamic-archive#3114.',
 +                $mutant,
 +                count($filters),
 +                strlen($classes),
@@ -149,7 +149,7 @@
 +     * scores the timeout as caught, so a mutant no test observes counts as killed. A widened
 +     * child therefore gets at least three times the initial run. A child that was not widened
 +     * keeps the plugin's limit, so a mutant that really loops still times out as before.
-+     * See uams-statamic#3202 and UAMS-Web/uamswp-migration-api#447.
++     * See UAMS-Web/uams-statamic-archive#3202 and UAMS-Web/uamswp-migration-api#447.
 +     */
 +    public static function childTimeout(float $initialTestSuiteDuration, bool $widened): int
 +    {

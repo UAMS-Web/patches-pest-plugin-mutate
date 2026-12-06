@@ -10,7 +10,7 @@
 +        // and exits 2, and hasFinished() scored that exit as a kill for every mutant. A child
 +        // never collects coverage or spawns workers, so it needs nothing these options carry.
 +        // Measured with pest-plugin-mutate v5.0.2: each of these exits 2 in a plain run, while
-+        // -p, -v and --shard do not. See uams-statamic#2926 and #2947.
++        // -p, -v and --shard do not. See UAMS-Web/uams-statamic-archive#2926 and UAMS-Web/uams-statamic-archive#2947.
 +        $parallelRunnerValueOptions = [
 +            '--max-batch-size',
 +            '--max-processes',

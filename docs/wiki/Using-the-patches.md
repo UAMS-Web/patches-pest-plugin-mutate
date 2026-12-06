@@ -11,7 +11,7 @@ The package is read from GitHub with a `vcs` repository, not from Packagist, and
 
 **A non-default vendor directory.** The paths in this package's `composer.json` start `vendor/uams-web/patches-pest-plugin-mutate/patches/`. A consumer whose `config.vendor-dir` is not `vendor` lists the patches in its own root `patches.json`, every path starting with its own vendor directory (`vendor-dev/uams-web/patches-pest-plugin-mutate/patches/...`), in the order [Patches](Patches.md) gives. An application that requires the package in `require` with such a layout also sets `extra.composer-patches.ignore-dependency-patches` to `["uams-web/patches-pest-plugin-mutate"]`, so the `vendor/` paths are not read as well.
 
-The full procedure for moving an existing consumer onto the package, including `composer patches-relock` and `composer patches-repatch`, is the `upstream-patch-lifecycle` skill's *Moving a consumer to the package*, delivered to each consumer repository.
+The full procedure for moving an existing consumer onto the package, including `composer patches-relock` and `composer patches-repatch`, is the `upstream-patch-lifecycle` skill's *Moving a consumer to the package*, delivered to each consumer repository. A release that changes a patch file, even a comment in one, changes its checksum, so a consumer's `composer install` fails with "Hash mismatch" until `composer patches-relock` has rewritten `patches.lock.json` and the change is committed; the notes of such a release say so.
 
 A consumer needs no test of its own that asserts a patch is present in `vendor/`: this repository's check fails when a patch stops applying to the pin, and for the patches it drives, when one stops changing behavior. See [Verifying the set](Verifying-the-set.md).
 
