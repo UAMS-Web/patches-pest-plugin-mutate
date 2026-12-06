@@ -66,6 +66,30 @@ leave stale in a draft written early: the revision of the upstream package the r
 run against, and any "no existing report" statement, which is re-searched at that point because
 the upstream tracker has moved since the draft was written.
 
+### Where the upstream pull request's test goes
+
+A test placed by the feature's name instead of the unit it exercises can cost a review round on the
+third-party tracker: on `statamic/cms#15881`, commit `9a36264bb3b32512b361e34ae23c59832a0ac986`
+(2026-11-16) deleted the new standalone test file and added the test to the existing
+`tests/Fields/BlueprintRepositoryTest.php`. Before writing ticket 3's test:
+
+1. **Derive the location from the source file the patch changes**, mirroring its path under `src/`
+   in the target's `tests/` tree (`src/Fields/BlueprintRepository.php` gives
+   `tests/Fields/BlueprintRepositoryTest.php`). A target that lays its tests out another way sets
+   the pattern instead.
+2. **Search `tests/` at the targeted tag for an existing test class of the unit**, by class name and
+   by method name, and add the test to it when one exists. Create a new file only when no class
+   tests that unit.
+3. **Copy the setup and conventions of a nearby test**, and read how the most recently merged pull
+   request touching the same source file placed its test.
+4. **Write the regression test kept in the patch repository as a method that can be dropped into the
+   upstream test class**, so the copy kept here and the upstream one do not diverge in shape.
+
+**The placement is one of the claims verified before the post**, with the path read from the source
+at the named revision, under the
+[`verify-claims-before-a-third-party-post`](../../rules/verify-claims-before-a-third-party-post.md)
+rule.
+
 ### The two transitions that carry the subtlety
 
 Both are easy to miss, and missing either leaves the chain silently broken.
@@ -170,9 +194,12 @@ One detail in that file is chosen and two are measured. The measurements are in
 `UAMS-Web/uams-claude-skills#548`'s Findings: `cweagans/composer-patches` 2.0.0, PHP 8.4.27 and
 Composer 2.11.1, on Windows 11 and on macOS 27.3, against path repositories carrying one patch.
 Resolution through a `vcs` entry, with eight patches in one package consumer, is measured on a real
-consumer under *Moving a consumer to the package* in the `upstream-patch-lifecycle` skill. Several patch packages in one consumer, the
-application form through a `vcs` entry, and an application whose plugin sits in `require-dev` are
-not yet measured.
+consumer under *Moving a consumer to the package* in the `upstream-patch-lifecycle` skill. An application whose patch
+package sits in `require-dev` is measured in `UAMS-Web/roll-call`, with the patch package at v1.6.2: all 17 patches applied on a CI
+install (`UAMS-Web/uams-claude-skills#1027`, which does not record the runner), and on a plain `composer install` on macOS
+(Darwin 27.2.0, Composer 2.11.2, PHP 8.5.13), with the `--no-dev` result, under *How a consumer requires it* in the
+`upstream-patch-lifecycle` skill (`UAMS-Web/uams-claude-skills#1039`). Windows is not yet measured for it. Several patch packages in one
+consumer and the application form through a `vcs` entry are not yet measured.
 
 - **The upstream requirement is an exact version (chosen).** The patches are written against one
   release, so the pin is meant to make a version mismatch fail at resolution, by Composer's own
