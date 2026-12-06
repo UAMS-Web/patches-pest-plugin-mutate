@@ -60,7 +60,7 @@ Applied in this order, which is the order of the list in `composer.json`, a JSON
 
 Each description names the ticket that tracks the upstream fix, or the consumer ticket that moved the patch here where no upstream ticket exists. The text after each file name is the `description` `composer.json` lists the patch with, character for character; `node scripts/check-patch-descriptions.mjs` fails when the two differ, and the `Patches` workflow runs it.
 
-A consumer's copies of these descriptions are labels: `composer-patches` applies a patch by its path, so a release that changes only a description needs nothing for installs to keep working. To pick up new wording, copy it into the root `patches.json` (where the consumer has one; an application that requires the package in `require` has none) and run `composer patches-relock`, which rewrites the descriptions in `patches.lock.json`.
+A consumer's copies of these descriptions are labels: `composer-patches` applies a patch by its path, so a release that changes only a description needs nothing for installs to keep working. To pick up new wording, copy it into the root `patches.json` (where the consumer has one; an application that requires the package in `require` has none) and run `composer patches-relock`, which rewrites the descriptions in `patches.lock.json`. A release that changes a patch file, even a comment in one, changes its checksum, so a consumer's `composer install` fails with "Hash mismatch" until `composer patches-relock` has rewritten `patches.lock.json` and the change is committed; the notes of such a release say so.
 
 ## Isolated tests
 

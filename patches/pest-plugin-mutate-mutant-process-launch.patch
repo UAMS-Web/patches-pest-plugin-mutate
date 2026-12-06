@@ -17,7 +17,7 @@
 +        // so `php vendor/bin/pest` hands the child a forward-slashed relative path, which
 +        // cmd.exe cannot launch. The child exits non-zero, and hasFinished() reads any
 +        // non-zero exit as "the test failed" -- so every mutant is scored killed without
-+        // being executed, and the run reports 100.00%. See uams-statamic#2322.
++        // being executed, and the run reports 100.00%. See UAMS-Web/uams-statamic-archive#2322.
 +        if ($arguments !== [] && DIRECTORY_SEPARATOR !== '/') {
 +            $arguments[0] = str_replace('/', DIRECTORY_SEPARATOR, $arguments[0]);
 +        }
@@ -58,7 +58,7 @@
 +        // Safety net for the same failure: a child that cannot be launched is indistinguishable
 +        // from a failing test, because both surface as a non-zero exit code. Probe the command
 +        // ONCE before scoring anything, so an unlaunchable one aborts loudly instead of
-+        // reporting 100.00% without executing a single mutant. See uams-statamic#2322.
++        // reporting 100.00% without executing a single mutant. See UAMS-Web/uams-statamic-archive#2322.
 +        if (! $this->canLaunchMutantProcess()) {
 +            Container::getInstance()->get(Printer::class)->reportError( // @phpstan-ignore-line
 +                'Cannot launch the mutant test process ('.($this->originalArguments[0] ?? '').'), aborting mutation '
