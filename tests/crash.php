@@ -30,6 +30,32 @@ use Pest\Mutate\Support\Configuration\Configuration;
 use Pest\Support\Container;
 use Symfony\Component\Finder\SplFileInfo;
 
+/**
+ * The initial suite duration every case here gives the plugin. A child's time limit is derived from it (36 seconds), so a real PHPUnit
+ * or Pest child slowed by a loaded machine stays inside it; with the 3.9 seconds used before, the limit was 8 seconds, and a slow child
+ * was scored a timeout or, after the plugin's retries, untested. See UAMS-Web/patches-pest-plugin-mutate#216.
+ */
+const PEST_MUTATE_CRASH_SUITE_DURATION = 30.0;
+
+/**
+ * Waits for the child of $test to be scored and returns the result's name. A child not scored by the time the plugin's own retries
+ * could all have run out is reported as not finished, so a slow machine fails a case with that message and not with a scoring result.
+ * Lets whatever hasFinished() throws through.
+ */
+function pest_mutate_scored_result(MutationTest $test): string
+{
+    $wait = 4 * MutationTest::childTimeout(PEST_MUTATE_CRASH_SUITE_DURATION, false);
+    $deadline = microtime(true) + $wait;
+    while (! $test->hasFinished()) {
+        if (microtime(true) >= $deadline) {
+            return sprintf('a child that did not finish within %d seconds', $wait);
+        }
+        usleep(50_000);
+    }
+
+    return $test->result()->name;
+}
+
 $failures = 0;
 
 $expect = static function (string $what, string $want, string $got) use (&$failures): void {
@@ -41,7 +67,7 @@ $expect = static function (string $what, string $want, string $got) use (&$failu
 /** How the mutant is scored when its child runs $code and writes no junit report: the result's name, or "refused" when hasFinished() throws, which the patch no longer does. */
 $scored = static function (string $code): string {
     $telemetry = new TelemetryRepository;
-    $telemetry->initialTestSuiteDuration(3.9);
+    $telemetry->initialTestSuiteDuration(PEST_MUTATE_CRASH_SUITE_DURATION);
     Container::getInstance()->add(TelemetryRepository::class, $telemetry);
 
     $path = __FILE__;
@@ -53,14 +79,10 @@ $scored = static function (string $code): string {
     $test->start($covered, $configuration, [PHP_BINARY, pest_mutate_php_script($code)]);
 
     try {
-        for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
-            usleep(50_000);
-        }
+        return pest_mutate_scored_result($test);
     } catch (RuntimeException) {
         return 'refused';
     }
-
-    return $test->result()->name;
 };
 
 // A child that crashes after printing a failed test: a kill (`Tested`), not an aborted run.
@@ -105,7 +127,7 @@ $expect('silent exit before any test started', 'Untested', $scored($events("Test
 // destructor: a run that ends without destructors (a cancelled CI job) would otherwise leave one per mutant scored.
 $eventsFileAfterScoring = static function (string $code): string {
     $telemetry = new TelemetryRepository;
-    $telemetry->initialTestSuiteDuration(3.9);
+    $telemetry->initialTestSuiteDuration(PEST_MUTATE_CRASH_SUITE_DURATION);
     Container::getInstance()->add(TelemetryRepository::class, $telemetry);
 
     $path = __FILE__;
@@ -116,8 +138,9 @@ $eventsFileAfterScoring = static function (string $code): string {
     $covered = [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]];
     $test->start($covered, $configuration, [PHP_BINARY, pest_mutate_php_script($code)]);
 
-    for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
-        usleep(50_000);
+    $result = pest_mutate_scored_result($test);
+    if (str_starts_with($result, 'a child that did not finish')) {
+        return $result;
     }
 
     $events = (new ReflectionProperty(MutationTest::class, 'reportPath'))->getValue($test).'.events';
@@ -148,7 +171,7 @@ $real = static function (string $body, ?string $file = null) use ($wrapper, $fix
     file_put_contents($fixture, $file ?? "<?php\nnamespace Tests;\nfinal class ExampleTest extends \PHPUnit\Framework\TestCase\n{\n    public function test_it(): void\n    {\n        ".$body."\n    }\n}\n");
 
     $telemetry = new TelemetryRepository;
-    $telemetry->initialTestSuiteDuration(3.9);
+    $telemetry->initialTestSuiteDuration(PEST_MUTATE_CRASH_SUITE_DURATION);
     Container::getInstance()->add(TelemetryRepository::class, $telemetry);
 
     $path = __FILE__;
@@ -160,14 +183,10 @@ $real = static function (string $body, ?string $file = null) use ($wrapper, $fix
     $test->start($covered, $configuration, [PHP_BINARY, $wrapper, '--no-configuration', $fixture]);
 
     try {
-        for ($i = 0; $i < 200 && ! $test->hasFinished(); $i++) {
-            usleep(50_000);
-        }
+        return pest_mutate_scored_result($test);
     } catch (RuntimeException) {
         return 'refused';
     }
-
-    return $test->result()->name;
 };
 $expect('real PHPUnit child that calls exit in a test (scored a kill)', 'Tested', $real('exit;'));
 $expect('real PHPUnit child whose test passes', 'Untested', $real('$this->assertTrue(true);'));
@@ -234,7 +253,7 @@ XML);
         $runPest($body);
 
         $telemetry = new TelemetryRepository;
-        $telemetry->initialTestSuiteDuration(3.9);
+        $telemetry->initialTestSuiteDuration(PEST_MUTATE_CRASH_SUITE_DURATION);
         Container::getInstance()->add(TelemetryRepository::class, $telemetry);
 
         $path = __FILE__;
@@ -249,16 +268,12 @@ XML);
         try {
             $test->start($covered, $configuration, [PHP_BINARY, $pest]);
 
-            for ($i = 0; $i < 400 && ! $test->hasFinished(); $i++) {
-                usleep(50_000);
-            }
+            return pest_mutate_scored_result($test);
         } catch (RuntimeException) {
             return 'refused';
         } finally {
             chdir((string) $previous);
         }
-
-        return $test->result()->name;
     };
     $expect('real Pest child that calls exit in a test (scored a kill, by the events log)', 'Tested', $pestScored('exit;'));
     $expect('real Pest child whose test passes', 'Untested', $pestScored('expect(true)->toBeTrue();'));
