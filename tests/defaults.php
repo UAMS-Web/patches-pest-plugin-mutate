@@ -26,6 +26,8 @@ function pest_mutate_php_script(string $code): string
 use Pest\Mutate\Cache\NullStore;
 use Pest\Mutate\Mutation;
 use Pest\Mutate\MutationTest;
+use Pest\Mutate\Mutators\Logical\FalseToTrue;
+use Pest\Mutate\Mutators\Logical\TrueToFalse;
 use Pest\Mutate\Mutators\Number\DecrementInteger;
 use Pest\Mutate\Mutators\Number\IncrementInteger;
 use Pest\Mutate\Mutators\Removal\RemoveArrayItem;
@@ -178,5 +180,48 @@ $expect('promoted property: the default reaches the end of the constructor', [12
 $expect('closure parameter: the default reaches the end of the closure', [18], $ranges(15));
 $expect('arrow function parameter: the default reaches the end of the arrow function', [21], $ranges(20));
 unlink($morePath);
+
+// TrueToFalse and FalseToTrue replace the node with a new one rather than editing it, so by the time the mutation is recorded the
+// parameter's default is a node with no file positions. A bare boolean default still reaches the end of its function; a boolean
+// nested in an array default does too, and one in the body keeps its own line. Each default is on the line named in the comment.
+// See UAMS-Web/patches-pest-plugin-mutate#214.
+$booleans = [
+    '<?php',
+    'function on(',
+    '    bool $b = true',
+    '): bool {',
+    '    return $b;',
+    '}',
+    'function off(',
+    '    bool $b = false',
+    '): bool {',
+    '    return $b;',
+    '}',
+    'function flags(',
+    '    array $a = [true]',
+    '): array {',
+    '    return $a;',
+    '}',
+    'function inside(): bool {',
+    '    return true;',
+    '}',
+];
+$booleansPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'defaults-booleans-'.bin2hex(random_bytes(4)).'.php';
+file_put_contents($booleansPath, implode("\n", $booleans)."\n");
+$booleansByLine = [];
+foreach ((new MutationGenerator)->generate(new SplFileInfo($booleansPath, '', basename($booleansPath)), [TrueToFalse::class, FalseToTrue::class], []) as $mutant) {
+    $booleansByLine[$mutant->startLine][] = $mutant;
+}
+$booleanRanges = static fn (int $line): array => array_values(array_unique(array_map(static fn (Mutation $m): int => $m->endLine, $booleansByLine[$line] ?? [])));
+$expect('bare true: a TrueToFalse mutant is generated', true, isset($booleansByLine[3]));
+$expect('bare true: the default reaches the end of the function', [6], $booleanRanges(3));
+$expect('bare false: a FalseToTrue mutant is generated', true, isset($booleansByLine[8]));
+$expect('bare false: the default reaches the end of the function', [11], $booleanRanges(8));
+$expect('true in an array default: the default reaches the end of the function', [16], $booleanRanges(13));
+$expect('true in a body: a mutant is generated', true, isset($booleansByLine[18]));
+$expect('true in a body: it keeps its own line', [18], $booleanRanges(18));
+$expect('bare true: a default selects the test that calls the function', true, $started($booleansByLine[3][0], [5 => ['\Tests\ExampleTest::test_it']]));
+$expect('bare false: a default selects the test that calls the function', true, $started($booleansByLine[8][0], [10 => ['\Tests\ExampleTest::test_it']]));
+unlink($booleansPath);
 
 exit($failures === 0 ? 0 : 1);
