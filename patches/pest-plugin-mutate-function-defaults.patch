@@ -9,12 +9,14 @@ diff --git a/src/Mutation.php b/src/Mutation.php
  use PhpParser\PrettyPrinter\Standard;
  use SebastianBergmann\Diff\Differ;
  use SebastianBergmann\Diff\Output\StrictUnifiedDiffOutputBuilder;
-@@ -59,12 +58,22 @@ class Mutation
+@@ -59,12 +58,26 @@ class Mutation
  
          $endLine = $originalNode->getEndLine();
  
 +        // Use the function or method body when selecting tests for a mutated parameter default. The default can be a bare
 +        // literal or an expression around it (`-5`, `[1, 2]`, `3 + 1`), so walk up from the node to the parameter that holds it.
++        // A mutator that returns a new node (`TrueToFalse`) has already put it in the parameter as its default, and a new node
++        // has no file positions, so a default that is the mutated node itself counts as holding the original.
 +        $ancestor = $originalNode->getAttribute('parent');
 +
 +        while ($ancestor instanceof Node && ! $ancestor instanceof Param && ! $ancestor instanceof Node\FunctionLike && ! $ancestor instanceof Node\Stmt) {
@@ -26,8 +28,10 @@ diff --git a/src/Mutation.php b/src/Mutation.php
 -            $originalNode->getAttribute('parent')->getAttribute('parent') instanceof ClassMethod
 +            $ancestor instanceof Param &&
 +            $ancestor->default instanceof Node &&
-+            $ancestor->default->getStartFilePos() <= $originalNode->getStartFilePos() &&
-+            $originalNode->getEndFilePos() <= $ancestor->default->getEndFilePos() &&
++            ($ancestor->default === $modifiedNode || (
++                $ancestor->default->getStartFilePos() <= $originalNode->getStartFilePos() &&
++                $originalNode->getEndFilePos() <= $ancestor->default->getEndFilePos()
++            )) &&
 +            $ancestor->getAttribute('parent') instanceof Node\FunctionLike
          ) {
 -            // use the end line of the method instead if a parameter is mutated, otherwise it is not considered as covered
