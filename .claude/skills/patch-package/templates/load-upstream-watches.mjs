@@ -26,9 +26,9 @@
  * Exit:   0 = rows loaded (possibly none), 1 = the directory cannot be read or a row
  *         file is invalid.
  */
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const ALLOWED_KEYS = new Set(['tracker', 'repo', 'kind', 'number', 'composer', 'released'])
 
@@ -125,8 +125,20 @@ export function loadWatches(directory) {
     return { rows, errors }
 }
 
+// import.meta.url is the real path, so argv[1] is resolved through any symlink before the
+// comparison; otherwise a run through a symlinked directory (macOS /tmp, a subst drive)
+// would skip the entry block and exit 0 having done nothing.
+function invokedDirectly() {
+    if (!process.argv[1]) return false
+    try {
+        return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+        return false
+    }
+}
+
 // Run only when invoked as a script, so the tests can import the helpers above.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (invokedDirectly()) {
     const directory = process.argv[2] ?? '.github/upstream-watches'
     const { rows, errors } = loadWatches(directory)
 
