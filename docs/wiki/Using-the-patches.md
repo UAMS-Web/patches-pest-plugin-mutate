@@ -1,5 +1,3 @@
-Written against v1.6.4.
-
 This page takes a consumer repository from nothing to a Composer install that applies the patches in this package. At the end, `vendor/pestphp/pest-plugin-mutate` carries every patch listed on [Patches](Patches.md).
 
 The package is read from GitHub with a `vcs` repository, not from Packagist, and the install commands are in the [README](https://github.com/UAMS-Web/patches-pest-plugin-mutate#install) rather than copied here. The steps below say where each one goes.

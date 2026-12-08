@@ -1,5 +1,3 @@
-Written against v1.6.4.
-
 The set is verified by applying the 17 patches in order to the `v5.0.2` tag of `pestphp/pest-plugin-mutate` with `git apply`, then driving the patched code.
 
 ## What runs, and where
