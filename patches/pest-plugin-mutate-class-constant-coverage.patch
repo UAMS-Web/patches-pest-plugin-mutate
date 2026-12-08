@@ -1,41 +1,52 @@
 diff --git a/src/Mutation.php b/src/Mutation.php
-index e822b80..66c5d04 100644
+index 45267d6..5445e73 100644
 --- a/src/Mutation.php
 +++ b/src/Mutation.php
-@@ -8,6 +8,8 @@ use Pest\Exceptions\ShouldNotHappen;
+@@ -5,9 +5,15 @@ declare(strict_types=1);
+ namespace Pest\Mutate;
+ 
+ use Pest\Exceptions\ShouldNotHappen;
++use Pest\Mutate\Factories\NodeTraverserFactory;
  use Pest\Mutate\Support\PhpParserFactory;
  use PhpParser\Node;
++use PhpParser\Node\Expr\ClassConstFetch;
++use PhpParser\Node\Name;
  use PhpParser\Node\Param;
 +use PhpParser\Node\Stmt\ClassConst;
 +use PhpParser\Node\Stmt\ClassLike;
++use PhpParser\NodeFinder;
  use PhpParser\PrettyPrinter\Standard;
  use SebastianBergmann\Diff\Differ;
  use SebastianBergmann\Diff\Output\StrictUnifiedDiffOutputBuilder;
-@@ -34,6 +36,8 @@ class Mutation
+@@ -34,6 +40,10 @@ class Mutation
          public readonly int $endLine,
          public readonly string $diff,
          public readonly string $modifiedSourcePath,
 +        public readonly ?int $coverageStartLine = null,
 +        public readonly ?int $coverageEndLine = null,
++        /** @var list<int>|null */
++        public readonly ?array $coverageLines = null,
      ) {}
  
      /**
-@@ -57,6 +61,8 @@ class Mutation
+@@ -57,6 +67,9 @@ class Mutation
          $newlyRenderedOriginalSource = (new Standard)->prettyPrintFile($orignalAst);
  
          $endLine = $originalNode->getEndLine();
 +        $coverageStartLine = null;
 +        $coverageEndLine = null;
++        $coverageLines = null;
  
          // Use the function or method body when selecting tests for a mutated parameter default. The default can be a bare
          // literal or an expression around it (`-5`, `[1, 2]`, `3 + 1`), so walk up from the node to the parameter that holds it.
-@@ -76,6 +82,21 @@ class Mutation
+@@ -80,6 +93,23 @@ class Mutation
              $endLine = $ancestor->getAttribute('parent')->getEndLine();
          }
  
 +        // Constant initializers have no executable coverage lines. Look the covering
-+        // tests up over their containing class, and keep the mutant's own lines for
-+        // printing and storage.
++        // tests up over the lines of the containing class that read the constant, or
++        // over the whole class when none of those lines is covered, and keep the
++        // mutant's own lines for printing and storage.
 +        $ancestor = $originalNode;
 +        while (($ancestor = $ancestor->getAttribute('parent')) instanceof Node) {
 +            if ($ancestor instanceof Node\Const_ && $ancestor->getAttribute('parent') instanceof ClassConst) {
@@ -43,6 +54,7 @@ index e822b80..66c5d04 100644
 +                if ($class instanceof ClassLike) {
 +                    $coverageStartLine = $class->getStartLine();
 +                    $coverageEndLine = $class->getEndLine();
++                    $coverageLines = self::constantReadingLines($orignalAst, $class->getStartFilePos(), $ancestor->name->toString());
 +                }
 +                break;
 +            }
@@ -51,42 +63,115 @@ index e822b80..66c5d04 100644
          $id = hash('xxh3', $file->getRealPath().$mutator.$modifiedSource);
  
          return new self(
-@@ -86,6 +107,8 @@ class Mutation
+@@ -90,9 +120,70 @@ class Mutation
              $endLine,
              self::diff($newlyRenderedOriginalSource, $modifiedSource),
              $modifiedSourcePath,
 +            $coverageStartLine,
 +            $coverageEndLine,
++            $coverageLines,
          );
      }
  
-@@ -190,6 +213,8 @@ class Mutation
++    /**
++     * The lines of a class-like that read one of its constants: `self::NAME`, `static::NAME`, or the
++     * class's own name followed by `::NAME`. The class is looked up by its position in a fresh traversal
++     * of the file, since the traversal that made the mutant stops at the mutated node and leaves the rest
++     * of the class without parents or resolved names. A read inside another constant's initializer is left out,
++     * since such a line is not executable either, and so is `self::NAME` or `static::NAME` inside a
++     * class nested in this one. The list is empty when nothing in the class reads it.
++     *
++     * @param  array<array-key, Node>  $ast
++     * @return list<int>
++     */
++    private static function constantReadingLines(array $ast, int $classPosition, string $constant): array
++    {
++        NodeTraverserFactory::create()->traverse($ast);
++
++        $class = (new NodeFinder)->findFirst($ast, static fn (Node $node): bool => $node instanceof ClassLike && $node->getStartFilePos() === $classPosition);
++        if (! $class instanceof ClassLike) {
++            return [];
++        }
++
++        $className = $class->namespacedName?->toLowerString();
++        $lines = [];
++
++        foreach ((new NodeFinder)->findInstanceOf($class->stmts, ClassConstFetch::class) as $fetch) {
++            if (! $fetch->name instanceof Node\Identifier || $fetch->name->toString() !== $constant || ! $fetch->class instanceof Name) {
++                continue;
++            }
++
++            // Walk up to the class: a read inside a constant initializer is skipped, and inside a nested class
++            // `self` and `static` name that class rather than this one.
++            $nested = false;
++            $ancestor = $fetch->getAttribute('parent');
++            while ($ancestor instanceof Node && $ancestor !== $class && ! $ancestor instanceof ClassConst) {
++                $nested = $nested || $ancestor instanceof ClassLike;
++                $ancestor = $ancestor->getAttribute('parent');
++            }
++
++            if ($ancestor !== $class) {
++                continue;
++            }
++
++            $reference = $fetch->class->toLowerString();
++            $resolved = $fetch->class->getAttribute('resolvedName');
++            $readsThisClass = ($reference === 'self' || $reference === 'static')
++                ? ! $nested
++                : $className !== null && $resolved instanceof Name && $resolved->toLowerString() === $className;
++
++            if ($readsThisClass) {
++                $lines[] = $fetch->getStartLine();
++            }
++        }
++
++        $lines = array_values(array_unique($lines));
++        sort($lines);
++
++        return $lines;
++    }
++
+     /**
+      * Writes the modified source into the given directory, creating the directory when it is
+      * missing, and returns the path of the written file. The source is written to a temporary
+@@ -220,6 +311,9 @@ class Mutation
              'end_line' => $this->endLine,
              'diff' => $this->diff,
              'modified_source_path' => $this->modifiedSourcePath,
 +            'coverage_start_line' => $this->coverageStartLine,
 +            'coverage_end_line' => $this->coverageEndLine,
++            'coverage_lines' => $this->coverageLines,
          ];
      }
  
-@@ -205,5 +230,7 @@ class Mutation
+@@ -235,5 +329,8 @@ class Mutation
          $this->endLine = $data['end_line'];
          $this->diff = $data['diff'];
          $this->modifiedSourcePath = $data['modified_source_path'];
 +        $this->coverageStartLine = $data['coverage_start_line'] ?? null;
 +        $this->coverageEndLine = $data['coverage_end_line'] ?? null;
++        $this->coverageLines = $data['coverage_lines'] ?? null;
      }
  }
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index f7969cb..fa05eca 100644
+index 9ecd237..c536539 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -81,7 +81,7 @@ class MutationTest
+@@ -83,7 +83,16 @@ class MutationTest
      {
          // TODO: we should pass the tests to run in another way, maybe via cache, mutation or env variable
          $filters = [];
 -        foreach (range($this->mutation->startLine, $this->mutation->endLine) as $lineNumber) {
-+        foreach (range($this->mutation->coverageStartLine ?? $this->mutation->startLine, $this->mutation->coverageEndLine ?? $this->mutation->endLine) as $lineNumber) {
++        // A class-constant mutant runs the tests that cover the lines reading the constant in its class; when none of
++        // those lines is covered, the tests that cover any line of the class.
++        $lineNumbers = array_values(array_filter(
++            $this->mutation->coverageLines ?? [],
++            fn (int $lineNumber): bool => ($coveredLines[$this->mutation->file->getRealPath()][$lineNumber] ?? []) !== [],
++        ));
++        if ($lineNumbers === []) {
++            $lineNumbers = range($this->mutation->coverageStartLine ?? $this->mutation->startLine, $this->mutation->coverageEndLine ?? $this->mutation->endLine);
++        }
++        foreach ($lineNumbers as $lineNumber) {
              foreach ($coveredLines[$this->mutation->file->getRealPath()][$lineNumber] ?? [] as $test) {
                  if (preg_match('/\\\\([a-zA-Z0-9]*)::(__pest_evaluable_)?([^#]*)"?/', $test, $matches) !== 1) {
                      continue;

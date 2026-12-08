@@ -137,4 +137,103 @@ foreach ($kinds as $kind => [$lines, $covered]) {
     unlink($kindPath);
 }
 
+// A class-constant mutant runs the tests that cover the lines of its class that read the constant, not every test that covers
+// the class: in a large class the whole-class selection is too slow for the per-mutant limit
+// (UAMS-Web/patches-pest-plugin-mutate#218). Line 4 is the constant. It is read on lines 8 (`self::`), 16 (the class name) and
+// 24 (`static::`). Line 5 reads it inside another constant's initializer, and line 20 reads `self::SKIP` of a nested class, so
+// neither is a reading line. Line 12 is a line of the class that does not read it, and line 28 holds an ordinary array.
+$reader = <<<'PHP'
+<?php
+namespace App;
+class Reader {
+    public const SKIP = ['a', 'b'];
+    public const ALIAS = self::SKIP;
+
+    public function skips(string $type): bool {
+        return \in_array($type, self::SKIP, true);
+    }
+
+    public function other(): int {
+        return 1;
+    }
+
+    public function named(): array {
+        return Reader::SKIP;
+    }
+
+    public function nested(): object {
+        return new class { public const SKIP = ['x']; public function get(): array { return self::SKIP; } };
+    }
+
+    public function late(): array {
+        return static::SKIP;
+    }
+
+    public function ordinary(): array {
+        return ['p', 'q'];
+    }
+}
+PHP;
+$readerPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'constants-reader-'.bin2hex(random_bytes(4)).'.php';
+file_put_contents($readerPath, $reader);
+$readerMutants = (new MutationGenerator)->generate(new SplFileInfo($readerPath, '', basename($readerPath)), [RemoveArrayItem::class], []);
+$onLine = static fn (int $line): array => array_values(array_filter($readerMutants, static fn (Mutation $m): bool => $m->startLine === $line));
+$constantMutant = $onLine(4)[0] ?? null;
+$ordinaryMutant = $onLine(28)[0] ?? null;
+
+$check = static function (string $what, bool $ok, string $detail) use (&$failures): void {
+    $failures += $ok ? 0 : 1;
+    fwrite(STDOUT, sprintf("%s  %s%s\n", $ok ? 'ok  ' : 'FAIL', $what, $ok ? '' : ": $detail"));
+};
+
+// The `--filter=` a mutant's child is started with, given which tests cover which lines of the fixture.
+$childFilter = static function (Mutation $mutation, array $byLine): string {
+    $telemetry = new TelemetryRepository;
+    $telemetry->initialTestSuiteDuration(1.0);
+    Container::getInstance()->add(TelemetryRepository::class, $telemetry);
+    $configuration = new Configuration(false, [], [], [], [], false, 1, false, null, false, false, false, null, false, false);
+    $test = new MutationTest($mutation);
+    if (! $test->start([realpath($mutation->file->getRealPath()) => $byLine], $configuration, [PHP_BINARY, pest_mutate_php_script('sleep(30);')])) {
+        return '(not started)';
+    }
+    $process = (new ReflectionProperty(MutationTest::class, 'process'))->getValue($test);
+    $command = (new ReflectionProperty(Symfony\Component\Process\Process::class, 'commandline'))->getValue($process);
+    $process->stop(0);
+    $filters = array_values(array_filter($command, static fn (string $a): bool => str_starts_with($a, '--filter=')));
+
+    return implode(' ', $filters);
+};
+
+$check('reading lines: the constant mutant is generated', $constantMutant instanceof Mutation, 'no RemoveArrayItem mutant on line 4');
+$check('reading lines: the ordinary mutant is generated', $ordinaryMutant instanceof Mutation, 'no RemoveArrayItem mutant on line 28');
+if ($constantMutant instanceof Mutation && $ordinaryMutant instanceof Mutation) {
+    $lines = $constantMutant->coverageLines;
+    $check('reading lines: self::, the class name and static:: in the class, not a constant initializer or a nested class', $lines === [8, 16, 24], json_encode($lines));
+    $check('reading lines: the serialized form carries them', unserialize(serialize($constantMutant))->coverageLines === [8, 16, 24], json_encode(unserialize(serialize($constantMutant))->coverageLines));
+    $check('reading lines: the class range is still recorded for the fallback', $constantMutant->coverageStartLine === 3 && $constantMutant->coverageEndLine === 30, $constantMutant->coverageStartLine.'..'.$constantMutant->coverageEndLine);
+
+    $got = $childFilter($constantMutant, [8 => ['\Tests\ReaderTest::test_skips'], 12 => ['\Tests\OtherTest::test_other']]);
+    $check('a covered reading line selects only its tests', str_contains($got, 'ReaderTest') && ! str_contains($got, 'OtherTest'), $got);
+
+    $got = $childFilter($constantMutant, [5 => ['\Tests\AliasTest::test_alias'], 12 => ['\Tests\OtherTest::test_other']]);
+    $check('with no reading line covered, the tests covering the class run as before', str_contains($got, 'OtherTest') && str_contains($got, 'AliasTest'), $got);
+
+    $check('an ordinary mutant has no reading lines', $ordinaryMutant->coverageLines === null, json_encode($ordinaryMutant->coverageLines));
+    $got = $childFilter($ordinaryMutant, [8 => ['\Tests\ReaderTest::test_skips'], 28 => ['\Tests\ListTest::test_list']]);
+    $check('an ordinary mutant selects the tests covering its own line only', str_contains($got, 'ListTest') && ! str_contains($got, 'ReaderTest'), $got);
+}
+unlink($readerPath);
+
+// A constant nothing in its class reads has no reading lines, and its mutant runs the tests covering the class.
+$unread = "<?php\nclass Unread {\n    public const SKIP = ['a', 'b'];\n\n    public function run(): int {\n        return 1;\n    }\n}\n";
+$unreadPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'constants-unread-'.bin2hex(random_bytes(4)).'.php';
+file_put_contents($unreadPath, $unread);
+$unreadMutant = (new MutationGenerator)->generate(new SplFileInfo($unreadPath, '', basename($unreadPath)), [RemoveArrayItem::class], [])[0] ?? null;
+$check('unread constant: no reading lines', $unreadMutant instanceof Mutation && $unreadMutant->coverageLines === [], json_encode($unreadMutant?->coverageLines));
+if ($unreadMutant instanceof Mutation) {
+    $got = $childFilter($unreadMutant, [6 => ['\Tests\OtherTest::test_other']]);
+    $check('unread constant: the tests covering the class run', str_contains($got, 'OtherTest'), $got);
+}
+unlink($unreadPath);
+
 exit($failures === 0 ? 0 : 1);
