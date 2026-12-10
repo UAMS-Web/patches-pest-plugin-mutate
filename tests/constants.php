@@ -237,13 +237,15 @@ if ($constantMutant instanceof Mutation && $ordinaryMutant instanceof Mutation) 
 unlink($readerPath);
 
 // A read that cannot be placed on a statement of a method body (another constant's initializer, a property default, a
-// parameter default) or that may come through an instance (`$this::SKIP`) leaves the constant without reading lines, so its
+// parameter default), that may come through an instance (`$this::SKIP`), or that names its constant with an expression
+// (`self::{$name}`) leaves the constant without reading lines, so its
 // mutant runs the tests covering the class. Each fixture also reads the constant on line 7, which is covered.
 $fallbacks = [
     'another constant\'s initializer' => '    public const ALIAS = self::SKIP;',
     'a property default' => '    private array $copy = self::SKIP;',
     'a parameter default' => '    public function given(array $types = self::SKIP): array { return $types; }',
     '$this::' => '    public function through(): array { return $this::SKIP; }',
+    'self::{$name}' => '    public function named(string $name): array { return self::{$name}; }',
 ];
 foreach ($fallbacks as $kind => $member) {
     $source = "<?php\nclass Fallback {\n    public const SKIP = ['a', 'b'];\n$member\n\n    public function skips(string \$type): bool {\n        return \\in_array(\$type, self::SKIP, true);\n    }\n\n    public function other(): int {\n        return 1;\n    }\n}\n";
