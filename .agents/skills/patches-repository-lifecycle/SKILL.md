@@ -154,10 +154,10 @@ entry in its own `composer.json`, so Packagist is not part of it.
   `writing-release-notes`. When a release is due is the `cutting-releases` rule. What each kind of
   change numbers as is the *Versioning* table in `patch-package` and the repository's `Versioning`
   wiki page.
-- **Session.** Before the tag, set the `Written against` line on every page under `docs/wiki/` to
-  the release, in a change merged first (`cutting-releases`, the wiki step). The wiki publishes on
-  a release and replaces the whole wiki with the folder, so a page still reading `<release>` goes
-  live with it.
+- **Session.** Before the tag, set the `Written against` line in `docs/wiki/_Footer.md` to the
+  release, in a change merged first (`cutting-releases`, the wiki step). The footer carries the
+  wiki's one such line and no page repeats it. The wiki publishes on a release and replaces the
+  whole wiki with the folder, so a footer still naming the previous release goes live with it.
 - **Human.** Cut the release. Tagging and publishing need the operator's authorization (see *Who
   may cut it* in `writing-release-notes`), and a cloud session cannot tag at all. The newest
   release of each of the five existing repositories is a full release, not a pre-release (read
