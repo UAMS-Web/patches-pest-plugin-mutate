@@ -27,7 +27,9 @@
  *         read as "not released yet", so it is an exit code rather than a `false`.
  */
 import { execFileSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
+import { realpathSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const STABLE_TAG = /^v?(\d+)\.(\d+)\.(\d+)$/
 
@@ -134,8 +136,20 @@ export function checkRelease(repo, baseRef, sha, run) {
     return { line: lineLabel, tag, status, released: tagContains(status) }
 }
 
+// import.meta.url is the real path, so argv[1] is resolved through any symlink before the
+// comparison; otherwise a run through a symlinked directory (macOS /tmp, a subst drive)
+// would skip the entry block and exit 0 having done nothing.
+function invokedDirectly() {
+    if (!process.argv[1]) return false
+    try {
+        return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+        return false
+    }
+}
+
 // Run only when invoked as a script, so the tests can import the helpers above.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (invokedDirectly()) {
     const [repo, baseRef, sha] = process.argv.slice(2)
 
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') || !baseRef || !/^[0-9a-f]{7,40}$/.test(sha ?? '')) {
