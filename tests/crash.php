@@ -38,9 +38,18 @@ use Symfony\Component\Finder\SplFileInfo;
 const PEST_MUTATE_CRASH_SUITE_DURATION = 30.0;
 
 /**
+ * What to report for a child that exited with $status without ever running, or null for a status that is a run's own. Windows exits
+ * 0xC0000142 (-1073741502) when it cannot initialize a new process, which a loaded machine produces and the patch scores untested.
+ */
+function pest_mutate_child_not_run(?int $status): ?string
+{
+    return $status === -1073741502 ? 'a child that Windows could not start (exit -1073741502)' : null;
+}
+
+/**
  * Waits for the child of $test to be scored and returns the result's name. A child not scored by the time the plugin's own retries
- * could all have run out is reported as not finished, so a slow machine fails a case with that message and not with a scoring result.
- * Lets whatever hasFinished() throws through.
+ * could all have run out is reported as not finished, and one that never started as such, so a busy machine fails a case with that
+ * message and not with a scoring result. Lets whatever hasFinished() throws through.
  */
 function pest_mutate_scored_result(MutationTest $test): string
 {
@@ -53,7 +62,9 @@ function pest_mutate_scored_result(MutationTest $test): string
         usleep(50_000);
     }
 
-    return $test->result()->name;
+    $process = (new ReflectionProperty(MutationTest::class, 'process'))->getValue($test);
+
+    return pest_mutate_child_not_run($process->getExitCode()) ?? $test->result()->name;
 }
 
 $failures = 0;
@@ -63,6 +74,12 @@ $expect = static function (string $what, string $want, string $got) use (&$failu
     $failures += $ok ? 0 : 1;
     fwrite(STDOUT, sprintf("%s  %s: expected %s, got %s\n", $ok ? 'ok  ' : 'FAIL', $what, $want, $got));
 };
+
+// The harness's own reading of a child that never ran, as a value so it is checked on every platform, with a run's statuses as controls.
+$expect('a status Windows gives a process it cannot start is reported as one', 'a child that Windows could not start (exit -1073741502)', pest_mutate_child_not_run(-1073741502) ?? 'a run');
+foreach ([0, 1, 2, 137, 255, -1073741571] as $status) {
+    $expect('exit status '.$status.' is read as a run', 'a run', pest_mutate_child_not_run($status) ?? 'a run');
+}
 
 /** How the mutant is scored when its child runs $code and writes no junit report: the result's name, or "refused" when hasFinished() throws, which the patch no longer does. */
 $scored = static function (string $code): string {
@@ -139,7 +156,7 @@ $eventsFileAfterScoring = static function (string $code): string {
     $test->start($covered, $configuration, [PHP_BINARY, pest_mutate_php_script($code)]);
 
     $result = pest_mutate_scored_result($test);
-    if (str_starts_with($result, 'a child that did not finish')) {
+    if (str_starts_with($result, 'a child that ')) {
         return $result;
     }
 
