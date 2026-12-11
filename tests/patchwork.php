@@ -48,6 +48,51 @@ try {
 restore_error_handler();
 $afterThrow = $active();
 
+// Patchwork forwards stream_cast() and dir_opendir() to a new instance of the wrapper it chains to. mime_content_type()
+// casts the stream, here of a passed-through file and of the mutated one, and a directory handle is used by later calls.
+$read = static function (callable $call): string {
+    try {
+        return (string) $call();
+    } catch (Throwable $e) {
+        return $e::class.': '.$e->getMessage();
+    }
+};
+
+$jpeg = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xFF\xD9";
+$image = tempnam(sys_get_temp_dir(), 'mutate-image-');
+file_put_contents($image, $jpeg);
+file_put_contents($override, $jpeg);
+$mime = $read(static fn () => mime_content_type($image));
+$mimeMutated = $read(static fn () => mime_content_type($source));
+
+$directory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'mutate-dir-'.bin2hex(random_bytes(4));
+mkdir($directory);
+file_put_contents($directory.DIRECTORY_SEPARATOR.'entry', '');
+$listed = $read(static function () use ($directory): string {
+    $names = static function ($handle): string {
+        $found = [];
+        while (($name = readdir($handle)) !== false) {
+            $found[] = $name;
+        }
+        sort($found);
+
+        return implode(' ', $found);
+    };
+
+    $handle = opendir($directory);
+    $first = $names($handle);
+    rewinddir($handle);
+    $second = $names($handle);
+    closedir($handle);
+
+    return $first.' / '.$second;
+});
+$afterHandles = $active();
+
+unlink($directory.DIRECTORY_SEPARATOR.'entry');
+rmdir($directory);
+unlink($image);
+
 unlink($source);
 unlink($override);
 StreamWrapper::disable();
@@ -58,6 +103,12 @@ foreach (['first read' => $before, 'after a pass-through call on the wrapper' =>
     $ok = $got === $want;
     $failures += $ok ? 0 : 1;
     fwrite(STDOUT, sprintf("%s  active wrapper, %s: expected %s, got %s\n", $ok ? 'ok  ' : 'FAIL', $what, $want, $got));
+}
+
+foreach (['the type of a passed-through file' => ['image/jpeg', $mime], 'the type of the mutated file' => ['image/jpeg', $mimeMutated], 'a directory read, rewound and closed' => ['. .. entry / . .. entry', $listed], 'active wrapper after those' => ['Patchwork\CodeManipulation\Stream', $afterHandles]] as $what => [$want, $got]) {
+    $ok = $got === $want;
+    $failures += $ok ? 0 : 1;
+    fwrite(STDOUT, sprintf("%s  %s: expected %s, got %s\n", $ok ? 'ok  ' : 'FAIL', $what, $want, $got));
 }
 
 exit($failures === 0 ? 0 : 1);
