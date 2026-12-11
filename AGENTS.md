@@ -6,7 +6,22 @@ Everything above the generated section below belongs to this repository and is e
 
 ## About this repository
 
-Replace this section with what an agent needs to know before working here: what the repository is, how to install and run it, how to run its tests and checks, the conventions it follows, and anything that is true of this repository alone. The shared skills and rules below cover the organization-wide conventions; do not repeat them here.
+A Composer package of patches to `pestphp/pest-plugin-mutate`. [`README.md`](README.md) lists the patches and the wiki pages in [`docs/wiki/`](docs/wiki/) say how they are verified and used.
+
+### Cutting a release
+
+Beside the shared release rule and the `writing-release-notes` skill, a release here that changes a patch file says so in its notes, because a consumer's `composer install` fails with `Hash mismatch` until it relocks. Add the line this prints under the lead (it prints nothing when no patch file changed):
+
+```bash
+node scripts/release-relock-line.mjs <previous-tag> <commit-to-tag>
+```
+
+Publish only through a command that checks the notes first, so that a missing line stops it:
+
+```bash
+node scripts/release-relock-line.mjs <previous-tag> <commit-to-tag> --notes notes.md && gh release create vX.Y.Z --title '<title>' --notes-file notes.md --verify-tag
+```
+
 
 <!-- uams-claude-skills:begin -->
 ## Shared skills and rules
