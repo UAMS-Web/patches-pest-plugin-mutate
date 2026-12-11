@@ -27,12 +27,16 @@ jobs:
     if: vars.RUN_REMOTE_CI != 'false'
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release relock-line test compares published tags.
+          fetch-depth: 0
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           tools: composer
       - run: node scripts/check-patch-descriptions.mjs
       - run: node .claude/skills/decision-log/scripts/check-decision-log-order.mjs
+      - run: node --test scripts/release-relock-line.test.mjs
       - run: bash tests/check.sh
       - run: bash tests/consumer.sh
       - run: bash tests/consumer.sh vendor-dev
