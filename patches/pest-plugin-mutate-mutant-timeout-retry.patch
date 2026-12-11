@@ -1,8 +1,8 @@
 diff --git a/src/MutationTest.php b/src/MutationTest.php
-index ce4bcf3..477ddb0 100644
+index f4452d7..819e673 100644
 --- a/src/MutationTest.php
 +++ b/src/MutationTest.php
-@@ -43,6 +43,18 @@ class MutationTest
+@@ -43,6 +43,21 @@ class MutationTest
  
      private string $reportPath;
  
@@ -11,6 +11,9 @@ index ce4bcf3..477ddb0 100644
 +
 +    /** Whether this child has timed out twice and been run a third time without the mutation. See UAMS-Web/patches-pest-plugin-mutate#56. */
 +    private bool $checkedWithoutMutation = false;
++
++    /** Whether a child Windows could not start has been launched again. See UAMS-Web/patches-pest-plugin-mutate#228. */
++    private bool $relaunchedUnstarted = false;
 +
 +    /** Whether the launch just made passed the child's limit before it returned, which hasFinished() handles as a timeout. */
 +    private bool $timedOutAtLaunch = false;
@@ -21,16 +24,16 @@ index ce4bcf3..477ddb0 100644
      public function __construct(public readonly Mutation $mutation) {}
  
      public function __destruct()
-@@ -334,11 +346,32 @@ class MutationTest
+@@ -343,11 +358,32 @@ class MutationTest
  
          $this->start = microtime(true);
  
 -        $process->start();
 +        $this->launch($process);
-+
+ 
 +        return true;
 +    }
- 
++
 +    /**
 +     * Starts $process as the mutant's child. Process::start() ends by checking the limit, so on a loaded machine a launch
 +     * can pass it and throw, with the child already stopped. That is recorded for hasFinished() instead of ending the run.
@@ -56,7 +59,7 @@ index ce4bcf3..477ddb0 100644
      }
  
      /**
-@@ -530,16 +563,82 @@ class MutationTest
+@@ -539,16 +575,96 @@ class MutationTest
      public function hasFinished(): bool
      {
          try {
@@ -106,13 +109,27 @@ index ce4bcf3..477ddb0 100644
              unlink($this->reportPath);
 -            $this->updateResult(MutationTestResult::Timeout);
 +            $this->updateResult(MutationTestResult::Untested);
- 
--            Facade::instance()->emitter()->mutationTimedOut($this);
++
 +            Facade::instance()->emitter()->mutationEscaped($this);
 +
 +            $this->finish = microtime(true);
-+
+ 
+-            Facade::instance()->emitter()->mutationTimedOut($this);
 +            return true;
++        }
++
++        // Windows exits 0xC0000142 (-1073741502) when it cannot initialize a new process, which a loaded machine produces. Such a
++        // child ran nothing, so it is launched once more, with the environment of the launch it replaces, before it is scored. See
++        // UAMS-Web/patches-pest-plugin-mutate#228.
++        if (! $this->relaunchedUnstarted && $this->process->getExitCode() === -1073741502) {
++            $this->relaunchedUnstarted = true;
++            @unlink($this->reportPath.'.events');
++            $this->launch(clone $this->process, $this->checkedWithoutMutation ? [
++                Mutate::ENV_MUTATION_TESTING => false,
++                Mutate::ENV_MUTATION_FILE => false,
++            ] : []);
++
++            return false;
 +        }
 +
 +        if ($this->checkedWithoutMutation) {
