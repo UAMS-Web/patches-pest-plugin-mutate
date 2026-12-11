@@ -1,5 +1,3 @@
-Written against v1.6.4.
-
 - [A patch does not apply](#a-patch-does-not-apply)
 - [The patches are not picked up from the package](#the-patches-are-not-picked-up-from-the-package)
 - [A non-default vendor directory](#a-non-default-vendor-directory)

@@ -1,5 +1,3 @@
-Written against v1.6.4.
-
 The patches are applied in the order of the list under `extra.patches` in `composer.json`, which is the order below. The list is a JSON array because Packagist serves an object's keys in another order than the tag lists them. A later patch is cut against the output of the earlier ones, so none is reordered without re-cutting those after it. Every patch is written against `pestphp/pest-plugin-mutate` `5.0.2`, and every one is temporary: it retires once a fixed upstream release ships (see [Adding or retiring a patch](Adding-or-retiring-a-patch.md)).
 
 There are 17 patches. Each file is under `patches/` in this repository, and the paths it changes are under `src/` in `pestphp/pest-plugin-mutate`.
