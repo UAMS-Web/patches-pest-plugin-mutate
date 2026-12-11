@@ -236,6 +236,20 @@ if ($constantMutant instanceof Mutation && $ordinaryMutant instanceof Mutation) 
 }
 unlink($readerPath);
 
+// A `case` that is compared and does not match leaves its own lines uncovered, so a read there counts every line of the
+// `switch`, and the test that matched nothing is selected beside the one that matched.
+$switching = "<?php\nclass Switching {\n    public const SKIP = ['a', 'b'];\n\n    public function pick(array \$type): int {\n        switch (\$type) {\n            case self::SKIP:\n                return 1;\n        }\n\n        return 0;\n    }\n\n    public function other(): int {\n        return 2;\n    }\n}\n";
+$switchingPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'constants-switch-'.bin2hex(random_bytes(4)).'.php';
+file_put_contents($switchingPath, $switching);
+$made = array_values(array_filter((new MutationGenerator)->generate(new SplFileInfo($switchingPath, '', basename($switchingPath)), [RemoveArrayItem::class], []), static fn (Mutation $m): bool => $m->startLine === 3));
+$mutant = $made[0] ?? null;
+$check('a case reading the constant counts every line of its switch', $mutant instanceof Mutation && $mutant->coverageLines === [6, 7, 8, 9], json_encode($mutant?->coverageLines));
+if ($mutant instanceof Mutation) {
+    $got = $childFilter($mutant, [6 => ['\Tests\NoMatchTest::test_none', '\Tests\MatchTest::test_match'], 8 => ['\Tests\MatchTest::test_match'], 15 => ['\Tests\OtherTest::test_other']]);
+    $check('a test that matched no case is selected with the one that did', str_contains($got, 'NoMatchTest') && str_contains($got, 'MatchTest') && ! str_contains($got, 'OtherTest'), $got);
+}
+unlink($switchingPath);
+
 // A read that cannot be placed on a statement of a method body (another constant's initializer, a property default, a
 // parameter default), that may come through an instance (`$this::SKIP`), or that names its constant with an expression
 // (`self::{$name}`) leaves the constant without reading lines, so its

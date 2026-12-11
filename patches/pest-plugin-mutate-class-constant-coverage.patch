@@ -1,5 +1,5 @@
 diff --git a/src/Mutation.php b/src/Mutation.php
-index 45267d6..2c567e0 100644
+index 45267d6..e0453b2 100644
 --- a/src/Mutation.php
 +++ b/src/Mutation.php
 @@ -5,9 +5,15 @@ declare(strict_types=1);
@@ -63,7 +63,7 @@ index 45267d6..2c567e0 100644
          $id = hash('xxh3', $file->getRealPath().$mutator.$modifiedSource);
  
          return new self(
-@@ -90,9 +120,97 @@ class Mutation
+@@ -90,9 +120,102 @@ class Mutation
              $endLine,
              self::diff($newlyRenderedOriginalSource, $modifiedSource),
              $modifiedSourcePath,
@@ -135,6 +135,11 @@ index 45267d6..2c567e0 100644
 +                return null;
 +            }
 +
++            // A `case` compared and not matched can leave its own lines uncovered, so the read counts as the `switch`'s.
++            while ($statement instanceof Node\Stmt\Case_) {
++                $statement = $statement->getAttribute('parent');
++            }
++
 +            $reference = $fetch->class->toLowerString();
 +            $resolved = $fetch->class->getAttribute('resolvedName');
 +            $readsThisClass = ($reference === 'self' || $reference === 'static')
@@ -161,7 +166,7 @@ index 45267d6..2c567e0 100644
      /**
       * Writes the modified source into the given directory, creating the directory when it is
       * missing, and returns the path of the written file. The source is written to a temporary
-@@ -220,6 +338,9 @@ class Mutation
+@@ -220,6 +343,9 @@ class Mutation
              'end_line' => $this->endLine,
              'diff' => $this->diff,
              'modified_source_path' => $this->modifiedSourcePath,
@@ -171,7 +176,7 @@ index 45267d6..2c567e0 100644
          ];
      }
  
-@@ -235,5 +356,8 @@ class Mutation
+@@ -235,5 +361,8 @@ class Mutation
          $this->endLine = $data['end_line'];
          $this->diff = $data['diff'];
          $this->modifiedSourcePath = $data['modified_source_path'];
