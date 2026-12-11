@@ -1,5 +1,3 @@
-Written against v1.6.4.
-
 A consumer pins this package by release, so each kind of change maps to one kind of release.
 
 | Change | Release |

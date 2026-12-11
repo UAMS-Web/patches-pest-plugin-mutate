@@ -33,3 +33,13 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** Keep the abort and correct the documents: the only measured option, but it keeps adding accepted forms and ends runs. Run the child again without the mutation and abort only when that also fails: it separates a broken launch from a broken mutant, but it is unmeasured, adds a restart path that overlaps the retry patch, and diverges from the upstream proposal. It stays available if broken launches prove hard to read. Score such a child killed, as stock does: it lets a broken launch read as 100.00%.
 
 **Companion.** UAMS-Web/patches-pest-plugin-mutate#124; follow-ups #128, #129 and #130.
+
+## 2026-12-10 Offer the events-log rule upstream, not the no-test check's list of forms (#84)
+
+**Decision.** The upstream pull request for `pest-plugin-mutate-no-test-check.patch` carries only the rule of `pestphp/pest#2018` section 4: a child that fails or times out counts only if its events log shows a test being prepared. It credits that issue.
+
+**Why.** The rule is a few lines against a list of output patterns grown one measured case at a time, so it is far more likely to be reviewed. Each accepted form of the patch that was measured is scored caught under it, since each happened inside a test.
+
+**Rejected.** Port the patch's whole check: the one form it keeps that the rule does not, a compile error before any test, does not justify a JUnit report and the pattern list upstream. Wait for the author of `pestphp/pest#2018` or a maintainer: the offer there had produced no pull request in five weeks.
+
+**Companion.** UAMS-Web/patches-pest-plugin-mutate#84.
