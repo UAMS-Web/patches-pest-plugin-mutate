@@ -114,7 +114,13 @@ README's text is the one to follow for what to change, and this section is corre
    profile): the plan reported nothing to change, and the checker reported no departure. Never
    run `--apply` with `addon` or `plugin` on a patches repository: both set the
    `required_checks` property. The command needs `main` to exist, so it follows the first push.
-   Until the settings are applied, nothing prevents a direct push to `main`.
+   Until the settings are applied, nothing prevents a direct push to `main`. The command also turns
+   GitHub Actions on when it reads disabled (`UAMS-Web/uams-claude-skills#1179`): newly created
+   repositories have arrived with it off, and with it off no workflow in the repository runs.
+   Confirm a workflow actually ran from the first pull request, not from the settings page:
+   `gh api repos/UAMS-Web/<repo>/actions/runs'?event=pull_request&per_page=5' --jq '.total_count'`
+   is not 0 (the `repository-settings` skill, *Applying the standard to a new add-on or plugin*,
+   item 5).
 5. **Session.** Add the repository to `shared/manifest.json` in `UAMS-Web/uams-claude-skills` by
    copying a `patches-*` entry: profiles `core` and `patches`, empty `include` and `exclude`,
    `public: true`, `branches` of `{"default": "main", "flow": []}`, and the four `labels`. Read the
