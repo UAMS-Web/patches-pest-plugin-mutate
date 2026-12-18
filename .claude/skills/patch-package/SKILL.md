@@ -193,13 +193,13 @@ patches-pest-plugin-mutate/
 One detail in that file is chosen and two are measured. The measurements are in
 `UAMS-Web/uams-claude-skills#548`'s Findings: `cweagans/composer-patches` 2.0.0, PHP 8.4.27 and
 Composer 2.11.1, on Windows 11 and on macOS 27.3, against path repositories carrying one patch.
-Resolution through a `vcs` entry, with eight patches in one package consumer, is measured on a real
+Resolution through a `vcs` entry (the form before `UAMS-Web/uams-claude-skills#1259`), with eight patches in one package consumer, is measured on a real
 consumer under *Moving a consumer to the package* in the `upstream-patch-lifecycle` skill. An application whose patch
 package sits in `require-dev` is measured in `UAMS-Web/roll-call`, with the patch package at v1.6.2: all 17 patches applied on a CI
 install (`UAMS-Web/uams-claude-skills#1027`, which does not record the runner), and on a plain `composer install` on macOS
 (Darwin 27.2.0, Composer 2.11.2, PHP 8.5.13), with the `--no-dev` result, under *How a consumer requires it* in the
 `upstream-patch-lifecycle` skill (`UAMS-Web/uams-claude-skills#1039`). Windows is not yet measured for it. Several patch packages in one
-consumer and the application form through a `vcs` entry are not yet measured.
+consumer and the application form through a `vcs` entry are not yet measured. Resolution from Packagist with no entry is measured for the resolve only, under *How a consumer requires it*.
 
 - **The upstream requirement is an exact version (chosen).** The patches are written against one
   release, so the pin is meant to make a version mismatch fail at resolution, by Composer's own

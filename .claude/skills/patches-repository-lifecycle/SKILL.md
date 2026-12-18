@@ -49,12 +49,13 @@ differ* below and not settled here.
   `CONTRIBUTING.md`, `composer.json`, the file tree, and the wiki pages `Versioning`,
   `Verifying-the-patch-set` and `Project`.
 - **The five existing repositories**: `patches-pest-plugin-mutate`, `patches-pest-plugin-browser`,
-  `patches-statamic-cms`, `patches-patchwork` and `patches-orchestra-testbench-core`. For each, the
+  `patches-statamic-cms`, `patches-antecedent-patchwork` and `patches-orchestra-testbench-core`. For each, the
   file tree, `composer.json`, visibility, default branch, newest release and first commit were read.
+  `patches-antecedent-patchwork` was named `patches-patchwork` when the readings below were taken on 2026-12-02; the repository was renamed afterward (UAMS-Web/uams-claude-skills#1266) and each reading is recorded under the current name.
 - **`patches-pestphp-pest`**: the one repository created from the template (`v1.0.0`, `feb4f58`), read for its setup commit and its release count. It is public, on `main`, and has no release.
 - **This repository**: the `patches` entries in `shared/manifest.json`, the `patches` profile in
   `shared/README.md`, `patch-package`, `statamic-addon-lifecycle`, `repository-settings`, and the
-  settings scripts run in plan and check mode against the template and `patches-patchwork`.
+  settings scripts run in plan and check mode against the template and `patches-antecedent-patchwork`.
 
 ## 1. Starting a patches repository
 
@@ -153,8 +154,8 @@ README's text is the one to follow for what to change, and this section is corre
 
 The template's README says it sets no tag, release or Packagist entry (the template itself has a
 full release, `v1.0.0`), and a new repository's first release is cut after the first
-patch merges (README, "Not set by this template"). A consumer reads the package through a `vcs`
-entry in its own `composer.json`, so Packagist is not part of it.
+patch merges (README, "Not set by this template"). A consumer reads the package from Packagist, with
+no `repositories` entry in its own `composer.json` (`UAMS-Web/uams-claude-skills#1259`).
 
 - **Session.** Prepare the release: the version, the notes and the tag command, following
   `writing-release-notes`. When a release is due is the `cutting-releases` rule. What each kind of
@@ -207,7 +208,7 @@ the template, and none is made to match here.
 - **Origin.** The five repositories predate the template, which has two commits (`Initial commit`
   and `feat: add the patches repository skeleton (#1)`). The first commit of
   `patches-pest-plugin-mutate` reads `feat: add the seven pest-plugin-mutate patches`, of
-  `patches-pest-plugin-browser`, `patches-statamic-cms` and `patches-patchwork` reads `Add the
+  `patches-pest-plugin-browser`, `patches-statamic-cms` and `patches-antecedent-patchwork` reads `Add the
   patches, the upstream pin and the README`, and of `patches-orchestra-testbench-core` reads `Add
   the parallel service manifest patch for orchestra/testbench-core 11.6.0`. None names a
   template revision.
@@ -222,17 +223,17 @@ the template, and none is made to match here.
   (patches apply and the timeout patch fires) and `docs/DECISIONS.md`. The template carries neither.
 - **The wiki.** `patches-pest-plugin-mutate` has neither `Project` nor `Verifying-the-patch-set`
   and adds `Adding-or-retiring-a-patch`, `Using-the-patches` and `Verifying-the-set`. The template's pages are `Home`, `Patches`, `Project`, `Troubleshooting`,
-  `Verifying-the-patch-set` and `Versioning`, with a footer and a sidebar. `patches-patchwork`
+  `Verifying-the-patch-set` and `Versioning`, with a footer and a sidebar. `patches-antecedent-patchwork`
   replaces `Project` and `Verifying-the-patch-set` with `Adding-or-retiring-a-patch` and
   `Using-the-patches`. `patches-statamic-cms` has `Adopting-a-new-release` and no
   `Verifying-the-patch-set`. `patches-pest-plugin-browser` adds `Changing-a-patch`,
   `Retiring-a-patch`, `Updating-a-consumer` and `Upstream-watches`.
-- **The settings.** `patches-patchwork` departs from the baseline in 11 rows (merge methods, the
+- **The settings.** `patches-antecedent-patchwork` departs from the baseline in 11 rows (merge methods, the
   squash defaults, update-branch, Projects, automated security fixes, and the four default-branch
   rules; the checker's `rule_required_status_checks` row among them), and `patches-template` in
   one (that same row). `UAMS-Web/uams-claude-skills#958` records that each of the five departs
   on 9 to 11 rows and that the template matches the baseline minus the required checks. Of the
-  five, only `patches-patchwork` was read here. Changing a setting is the project owner's
+  five, only `patches-antecedent-patchwork` was read here. Changing a setting is the project owner's
   decision (`repository-settings`).
 
 ## 5. What a new repository needs after creation
@@ -244,7 +245,7 @@ the repository's name. A command that prints a count prints it even when the cou
 the printed number and not the exit status (`grep -c` exits `1` on zero). **Session** means a
 session can meet and measure the need; **Human** means a person has to act, and the session reports
 the reading and stops. Each command was run on 2026-12-02. Needs 1, 2 and 7 were seen returning both answers
-(`patches-template` against `patches-patchwork`), and need 6 both answers (`patches-pestphp-pest`,
+(`patches-template` against `patches-antecedent-patchwork`), and need 6 both answers (`patches-pestphp-pest`,
 which has no release, against the others). Needs 3 and 4 were seen returning only the met answer,
 and need 5 only the departure answer, so a silent result on those rests on the expression alone.
 
@@ -254,7 +255,7 @@ and need 5 only the departure answer, so a silent result on those rests on the e
    gh api repos/UAMS-Web/$R/contents/composer.json --jq .content | base64 -d | grep -cE 'vendor/package|patches-template'
    ```
 
-   Not met: anything but `0`. The template returned `6` and `patches-patchwork` returned `0`.
+   Not met: anything but `0`. The template returned `6` and `patches-antecedent-patchwork` returned `0`.
 
 2. **The wiki pages are written. Session.** Every page under `docs/wiki/` is read for the
    template's placeholder text:
@@ -300,7 +301,7 @@ and need 5 only the departure answer, so a silent result on those rests on the e
    not run, which is not a pass. `--profile patches` holds the repository to the baseline without
    the required checks, as `UAMS-Web/uams-claude-skills#958` decided; without it the checker
    reports `rule_required_status_checks`, which is not a need to meet. Read on 2026-12-02 with
-   the profile, the template reports no departure. `patches-patchwork` read eleven departures
+   the profile, the template reports no departure. `patches-antecedent-patchwork` read eleven departures
    without it (section 4).
 
 6. **A release exists. Human** (cutting it needs the operator's authorization, section 2).
@@ -311,7 +312,7 @@ and need 5 only the departure answer, so a silent result on those rests on the e
 
    Not met: `0`. The command lists releases rather than reading `releases/latest`, which answers
    `404` for a repository that only has pre-releases. `patches-pestphp-pest` read `0` and
-   `patches-patchwork` read `1`.
+   `patches-antecedent-patchwork` read `1`.
 
 7. **The repository started from a template revision. Session.** The setup commit carries the
    line from section 1 step 2. A repository created before the template has none, and that is
