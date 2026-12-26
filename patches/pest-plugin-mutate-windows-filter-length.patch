@@ -63,8 +63,8 @@
 +     *   found." and exits 1. See UAMS-Web/uams-statamic-archive#3114.
 +     *
 +     * hasFinished() reads any non-zero exit as a kill. So a filter that does not fit or does not
-+     * compile is widened to the covering test CLASSES, which only adds tests that exercise the
-+     * same code, so a kill they score is still real. If even that does not fit or compile, the
++     * compile is widened to the covering test CLASSES, which adds tests that may not exercise the
++     * same code; on a green suite a kill they score is still real. If even that does not fit or compile, the
 +     * run refuses rather than score a mutant it cannot test.
 +     *
 +     * @param  array<int, string>  $filters  One pattern per covering test, `Class::(.*)name`

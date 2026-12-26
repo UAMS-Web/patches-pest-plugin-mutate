@@ -18,7 +18,7 @@ index 0000000..8748073
 +//
 +// This file runs in every PHP process of a project that lists it under autoload.files, whatever
 +// the process is for, so a stale or empty variable must not stop it: it starts the wrapper only
-+// when both variables name a file that exists, and does nothing otherwise.
++// when both variables name a file that exists, and starts nothing otherwise (Mutate is still loaded).
 +$mutationSource = getenv(Mutate::ENV_MUTATION_TESTING);
 +$mutationReplacement = getenv(Mutate::ENV_MUTATION_FILE);
 +

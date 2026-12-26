@@ -19,9 +19,9 @@ index ce460d8..ce4bcf3 100644
      }
  
 +    /**
-+     * The initial suite duration restated as the serial work it stands for.
++     * The initial suite duration restated as an upper bound on the serial work it stands for.
 +     *
-+     * A `--parallel` run times the initial suite across N workers, so it reads about 1/N of
++     * A `--parallel` run times the initial suite across N workers, so it reads no less than 1/N of
 +     * the time one mutant child needs to run its covering tests serially, while up to N
 +     * children run at once and contend for the same cores. The limit is sized from this
 +     * figure, so a child that does nothing wrong exceeded it and was scored a timeout, which
