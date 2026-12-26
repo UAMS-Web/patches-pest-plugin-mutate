@@ -1,0 +1,57 @@
+diff --git a/src/Mutation.php b/src/Mutation.php
+index e0453b2..0cd21f4 100644
+--- a/src/Mutation.php
++++ b/src/Mutation.php
+@@ -59,12 +59,7 @@ class Mutation
+         $modifiedSource = (new Standard)->prettyPrintFile($modifiedAst);
+         $modifiedSourcePath = self::writeModifiedSource(self::TMP_FOLDER, $modifiedSource);
+ 
+-        $parser = PhpParserFactory::make();
+-        $orignalAst = $parser->parse($file->getContents());
+-
+-        assert($orignalAst !== null);
+-
+-        $newlyRenderedOriginalSource = (new Standard)->prettyPrintFile($orignalAst);
++        $newlyRenderedOriginalSource = self::renderedOriginal($file->getContents());
+ 
+         $endLine = $originalNode->getEndLine();
+         $coverageStartLine = null;
+@@ -104,6 +99,10 @@ class Mutation
+                 if ($class instanceof ClassLike) {
+                     $coverageStartLine = $class->getStartLine();
+                     $coverageEndLine = $class->getEndLine();
++                    $orignalAst = PhpParserFactory::make()->parse($file->getContents());
++
++                    assert($orignalAst !== null);
++
+                     $coverageLines = self::constantReadingLines($orignalAst, $class->getStartFilePos(), $ancestor->name->toString());
+                 }
+                 break;
+@@ -126,6 +125,27 @@ class Mutation
+         );
+     }
+ 
++    /**
++     * Pretty-prints the unchanged original once per file contents. A file yields many mutants in a row,
++     * and each one is diffed against the same rendering, so the last rendering is kept: parsing and
++     * printing a large file again for every mutant dominated generation time.
++     */
++    private static function renderedOriginal(string $contents): string
++    {
++        static $lastContents = null, $lastRendered = '';
++
++        if ($contents !== $lastContents) {
++            $ast = PhpParserFactory::make()->parse($contents);
++
++            assert($ast !== null);
++
++            $lastRendered = (new Standard)->prettyPrintFile($ast);
++            $lastContents = $contents;
++        }
++
++        return $lastRendered;
++    }
++
+     /**
+      * The lines of the statements in a class-like that read one of its constants: `self::NAME`,
+      * `static::NAME`, or the class's own name followed by `::NAME`. Each read counts every line of the
