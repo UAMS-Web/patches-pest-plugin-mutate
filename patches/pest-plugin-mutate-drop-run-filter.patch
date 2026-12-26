@@ -77,7 +77,7 @@
 +        // Drop the run's own --filter as well. The child gets its own --filter below, and PHPUnit
 +        // warns "Option --filter cannot be used more than once" and exits 1 even when every test
 +        // passes, so hasFinished() scored every mutant of a `--filter` run killed. The covering
-+        // tests were collected from the filtered run, so they are already inside that selection.
++        // tests were collected from the filtered run, so their methods are already selected (a green suite is assumed).
 +        // See UAMS-Web/uams-statamic-archive#2570.
 +        $withoutRunFilter = [];
 +        $skipValue = false;
