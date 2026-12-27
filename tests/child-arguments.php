@@ -78,7 +78,7 @@ foreach ([
     ['--runner', 'WrapperRunner'], ['--runner=WrapperRunner'], ['--tmp-dir', 'x'], ['--tmp-dir=x'],
     ['--shard-test-distribution', 'round-robin'], ['--shard-test-distribution=round-robin'],
     ['--shard-test-distribution-seed', '1'], ['--shard-test-distribution-seed=1'],
-    ['-m', '3'], ['-m3'], ['--functional'], ['--no-test-tokens'], ['--verbose'],
+    ['-m', '3'], ['-m3'], ['--functional'], ['--no-test-tokens'], ['--update-shards'], ['--verbose'],
 ] as $given) {
     $got = $child([...$given, 'tests/Unit']);
     $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
