@@ -12,6 +12,9 @@ The set is verified by applying the 18 patches in order to the `v5.0.2` tag of `
 | --- | --- |
 | `SKIP_PATCH=<file> tests/check.sh` | Leaves one patch out. The negative control: the check for that patch must then fail. |
 | `PATCH_DIR=<dir> tests/check.sh` | Applies the patches from another directory. |
+| `CHECKS="crash launch" tests/check.sh` | Runs only the named scripts under `tests/`. |
+
+The workflow's first job runs on Ubuntu, where a case that needs Windows prints `skip`. A second job runs `launch`, `child-arguments`, `crash` and `unreadable` on Windows, then leaves out `pest-plugin-mutate-mutant-process-launch.patch` and expects `tests/launch.php` to fail on the separators of `argv[0]`. macOS is not run.
 
 ## A consumer install
 
