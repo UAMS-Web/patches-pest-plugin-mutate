@@ -212,11 +212,14 @@ try {
     // 4b. The run's own --filter (either form) and --coverage options reach neither the run that loads
     // the test files nor the report: a second --filter is refused, and --coverage-php naming the
     // report would write an empty one over it.
-    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--shard=1/1'], ['--shard', '1/1'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage'], ['--fi', 'adds'], ['--fil=adds'], ['--coverage-openclover', $dir.'/openclover.xml'], ['--coverage-htm', $dir.'/html']] as $extra) {
+    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--shard=1/1'], ['--shard', '1/1'], ['--update-shards'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage'], ['--fi', 'adds'], ['--fil=adds'], ['--coverage-openclover', $dir.'/openclover.xml'], ['--coverage-htm', $dir.'/html']] as $extra) {
         [$status, $out] = $pest(['--mutate', '--path=src', ...$extra], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile, 'PEST_MUTATE_SUITE_SECONDS' => '30']);
         $check('a run given a report and '.implode(' ', $extra).' scores the same mutants', $scored($out) === $scored($own) && $status === $ownStatus, 'exit '.var_export($status, true)."\n".$out);
         $check('a run given a report and '.implode(' ', $extra).' leaves the report unchanged', is_file($reportFile) && hash_file('sha256', $reportFile) === $hash);
     }
+
+    // A mutant child that passes, as one no test catches does, wrote the timings of its own few classes when it was given the option.
+    $check('no run given a report writes shard timings', ! is_file($dir.'/tests/.pest/shards.json'), (string) @file_get_contents($dir.'/tests/.pest/shards.json'));
 
     // 4c. A run given a report and no suite duration says the time limit is sized from the wrong figure.
     [, $noSeconds] = $pest(['--mutate', '--path=src'], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile]);
