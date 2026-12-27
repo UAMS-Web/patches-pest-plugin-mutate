@@ -126,12 +126,16 @@ $expect('hard memory limit exhausted (scored a kill)', 'Tested', $scored('echo "
 // PHP truncates an exit status above 255 on Linux and macOS, so the case runs only where a child can report it.
 if (DIRECTORY_SEPARATOR === '\\') {
     $expect('silent Windows stack-overflow exit (scored a kill)', 'Tested', $scored('exit(-1073741571);'));
+} else {
+    fwrite(STDOUT, "skip  silent Windows stack-overflow exit (scored a kill): Windows only\n");
 }
 // Any other silent failure ran no test, so matching the exit code and not the empty output keeps these untested.
 $expect('silent exit 1', 'Untested', $scored('exit(1);'));
 $expect('silent exit 255', 'Untested', $scored('exit(255);'));
 if (DIRECTORY_SEPARATOR === '\\') {
     $expect('silent exit with another Windows status', 'Untested', $scored('exit(-1073741819);'));
+} else {
+    fwrite(STDOUT, "skip  silent exit with another Windows status: Windows only\n");
 }
 // A child that ends through the code's own `exit` while a test runs (a mutant removes the call before an `exit;`) prints nothing and
 // writes no report, and PHPUnit's events log is what shows a test was running. See #60.

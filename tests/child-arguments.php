@@ -174,6 +174,8 @@ if (DIRECTORY_SEPARATOR === '\\') {
     };
     $expect('a short tail after `--` launches', $launched(['--', 'tests/Unit']) === 'launched');
     $expect('a long tail after `--` counts against the Windows filter budget', $launched(['--', str_repeat('a', 7500)]) === 'refused');
+} else {
+    fwrite(STDOUT, "skip  a tail after `--` counts against the Windows filter budget: Windows only\n");
 }
 
 // An argument after a bare `--coverage-text` or `--coverage` is not its value.

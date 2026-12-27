@@ -42,3 +42,31 @@ jobs:
       - run: bash tests/consumer.sh vendor-dev
       - run: bash tests/consumer.sh vendor require
       - run: bash tests/consumer.sh vendor-dev require
+
+  # The cases that need Windows, which the job above skips. The second step is the negative control: without the launch patch
+  # the separators of argv[0] stay as typed, and tests/launch.php has to say so.
+  windows:
+    name: The Windows cases hold
+    runs-on: windows-latest
+    timeout-minutes: 30
+    if: vars.RUN_REMOTE_CI != 'false'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+      - run: bash tests/check.sh
+        env:
+          CHECKS: launch child-arguments crash unreadable
+      - name: tests/launch.php fails without the launch patch
+        env:
+          CHECKS: launch
+          SKIP_PATCH: pest-plugin-mutate-mutant-process-launch.patch
+        run: |
+          if bash tests/check.sh > control.log 2>&1; then cat control.log; echo "::error::tests/launch.php passed without the launch patch"; exit 1; fi
+          cat control.log
+          grep -F 'FAIL  argv[0] gets the directory separator' control.log

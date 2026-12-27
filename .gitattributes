@@ -1,2 +1,4 @@
 *.patch -text
+# A Windows checkout would otherwise give bash a script with CRLF endings.
+*.sh text eol=lf
 docs/DECISIONS.md merge=union

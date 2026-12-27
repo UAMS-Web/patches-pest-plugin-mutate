@@ -82,6 +82,11 @@ $expect(
     implode(' ', $arguments($runner)),
 );
 
+if (DIRECTORY_SEPARATOR === '/') {
+    // The case above compares the argument with itself here, so it can fail only on Windows (UAMS-Web/patches-pest-plugin-mutate#253).
+    fwrite(STDOUT, "skip  argv[0] changes its separators: Windows only\n");
+}
+
 $runner = new MutationTestRunner;
 $runner->setOriginalArguments([]);
 $expect('no arguments stay none', $arguments($runner) === []);

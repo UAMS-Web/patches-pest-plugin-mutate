@@ -5,6 +5,7 @@
 #   tests/check.sh                    apply all patches and run the behavior check
 #   SKIP_PATCH=<file> tests/check.sh  leave one patch out (the negative control)
 #   PATCH_DIR=<dir> tests/check.sh        apply the patches from another directory (the drift control)
+#   CHECKS="crash launch" tests/check.sh   run only the named scripts under tests/
 #
 # Red (non-zero) when a patch fails to apply, or when a figure in tests/timeout.php is wrong.
 set -euo pipefail
@@ -50,7 +51,7 @@ for patch in $patches; do
 done
 echo "$applied patches applied"
 
-for script in timeout crash patchwork retry launch-timeout constants defaults junit activation isolated unreadable coverage-report write-mutated-source filter-length child-arguments annotations wrapper-restore launch autoload-file render-original-once; do
+for script in ${CHECKS:-timeout crash patchwork retry launch-timeout constants defaults junit activation isolated unreadable coverage-report write-mutated-source filter-length child-arguments annotations wrapper-restore launch autoload-file render-original-once}; do
     php -r 'require $argv[1]; exit(require $argv[2]);' "$work/vendor/autoload.php" "$root/tests/$script.php" 2>&1 || {
         status=$?
         exit "$status"
