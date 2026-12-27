@@ -1,10 +1,11 @@
 # RUN_REMOTE_CI: budget kill-switch.
-# The job below is gated on `if: vars.RUN_REMOTE_CI != 'false'`: with the variable set to
-# `false` it reports `skipped` and consumes no runner minutes; unset, or any other value, runs
-# it. Run `tests/check.sh` locally for the same check.
+# Each job below is gated on `if: vars.RUN_REMOTE_CI != 'false'`: with the variable set to
+# `false` they report `skipped` and consume no runner minutes; unset, or any other value, runs
+# them. Run `tests/check.sh` locally for the same check.
 #
 # This repository holds patches and no PHP source, so the shared uams-ci-workflows chain
-# (lint, pest, mutate) has nothing to run. This is the one check that matters here.
+# (lint, pest, mutate) has nothing to run. The jobs here are the checks that matter: the whole set on Ubuntu, and the cases
+# that need Windows on Windows.
 name: Patches
 
 on:
@@ -38,6 +39,22 @@ jobs:
       - run: node .claude/skills/decision-log/scripts/check-decision-log-order.mjs
       - run: node --test scripts/release-relock-line.test.mjs
       - run: bash tests/check.sh
+      # Consumers move from antecedent/patchwork 2.2.4, which the step above installs, to 2.2.6.
+      - run: bash tests/check.sh
+        env:
+          CHECKS: patchwork
+          PATCHWORK_VERSION: 2.2.6
+      - name: tests/patchwork.php fails without the stream-wrapper patch, with either Patchwork
+        env:
+          CHECKS: patchwork
+          SKIP_PATCH: pest-plugin-mutate-stream-wrapper-patchwork.patch
+        run: |
+          for version in 2.2.4 2.2.6; do
+              if PATCHWORK_VERSION=$version bash tests/check.sh > control.log 2>&1; then cat control.log; echo "::error::tests/patchwork.php passed without the patch, with Patchwork $version"; exit 1; fi
+              cat control.log
+              grep -F '17 patches applied' control.log
+              grep '^FAIL  active wrapper' control.log
+          done
       - run: bash tests/consumer.sh
       - run: bash tests/consumer.sh vendor-dev
       - run: bash tests/consumer.sh vendor require
