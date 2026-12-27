@@ -2,7 +2,7 @@ This wiki documents `uams-web/patches-pest-plugin-mutate`, the Composer package 
 
 **Getting started**
 
-- [Installation (README)](https://github.com/UAMS-Web/patches-pest-plugin-mutate#install): the `vcs` repository entry and the `composer require` line.
+- [Installation (README)](https://github.com/UAMS-Web/patches-pest-plugin-mutate#install): the `composer require` line and where each kind of consumer puts it.
 - [Using the patches](Using-the-patches.md): wire the package into a consumer and confirm the patches applied.
 
 **Reference**

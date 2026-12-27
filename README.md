@@ -6,13 +6,7 @@ This package pins `pestphp/pest-plugin-mutate` to exactly `5.0.2`. Every patch i
 
 ## Install
 
-This package is read from GitHub with a `vcs` repository, not from Packagist. The consumer's root `composer.json` lists it (Composer reads `repositories` only from the root project):
-
-```json
-"repositories": [
-  { "type": "vcs", "url": "https://github.com/UAMS-Web/patches-pest-plugin-mutate.git" }
-]
-```
+This package is on [Packagist](https://packagist.org/packages/uams-web/patches-pest-plugin-mutate), so a consumer needs no `repositories` entry for it.
 
 An application requires it in `require` (the plugin applies a dependency's patches only from `packages` in `composer.lock`):
 
