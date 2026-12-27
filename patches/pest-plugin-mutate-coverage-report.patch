@@ -66,7 +66,7 @@ index 6839382..a8b8135 100644
 +            // Load the test files, so what they declare reaches the configuration, and run none of
 +            // them: a filter nothing matches, which a suite that fails on an empty run must still
 +            // pass. Added after the original arguments are stored, so no mutant child inherits it.
-+            // The run's own --filter would be a second one, and its --coverage options would write
++            // The run's own --filter, or the one Pest adds for --shard, would be a second one, and its --coverage options would write
 +            // a report over the one it was given, so neither reaches the run that loads the files.
 +            $arguments = self::withoutFilterAndCoverage($arguments);
 +            $arguments[] = '--filter='.self::NO_TEST_FILTER;
@@ -145,7 +145,7 @@ index 6839382..a8b8135 100644
 +            // A spaced value goes with its option, or it would reach the run as a test path.
 +            // `--coverage-text` and `--coverage` take their value only after `=`, so they do not
 +            // consume the next argument.
-+            if ($names($argument, ['--filter']) || $names($argument, self::COVERAGE_OPTIONS_WITH_VALUE)) {
++            if ($names($argument, ['--filter', '--shard']) || $names($argument, self::COVERAGE_OPTIONS_WITH_VALUE)) {
 +                $skipValue = true;
 +
 +                continue;
@@ -153,7 +153,7 @@ index 6839382..a8b8135 100644
 +
 +            $joined = strpos($argument, '=');
 +
-+            if (($joined !== false && $names(substr($argument, 0, $joined), ['--filter'])) || str_starts_with($argument, '--coverage')) {
++            if (($joined !== false && $names(substr($argument, 0, $joined), ['--filter', '--shard'])) || str_starts_with($argument, '--coverage')) {
 +                continue;
 +            }
 +

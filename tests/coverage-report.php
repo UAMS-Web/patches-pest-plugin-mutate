@@ -185,6 +185,13 @@ try {
     $check('a run with no report named removes the report it wrote', ! is_file($ownReport), $ownReport.' is still there');
     $check('a run with no report named scores mutants', $scored($own) !== [], 'exit '.var_export($ownStatus, true)."\n".$own);
 
+    // 1b. A run given --shard scores the same: one shard of one holds every test. The option reaching a mutant child scored
+    // every mutant killed, since Pest adds a --filter for it beside the child's own. See UAMS-Web/patches-pest-plugin-mutate#249.
+    foreach ([['--shard=1/1'], ['--shard', '1/1']] as $shard) {
+        [$status, $sharded] = $pest(['--mutate', '--path=src', ...$shard]);
+        $check('a run given '.implode(' ', $shard).' scores the mutants a run without it scores', $scored($sharded) === $scored($own) && $status === $ownStatus, "sharded:\n".implode("\n", $scored($sharded))."\nown:\n".implode("\n", $scored($own))."\n".$sharded);
+    }
+
     // 2. Produce the report once, as a separate job would.
     [$status] = $pest(['--coverage-php='.$reportFile]);
     $check('a report can be produced', $status === 0 && is_file($reportFile), 'exit '.var_export($status, true));
@@ -205,7 +212,7 @@ try {
     // 4b. The run's own --filter (either form) and --coverage options reach neither the run that loads
     // the test files nor the report: a second --filter is refused, and --coverage-php naming the
     // report would write an empty one over it.
-    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage'], ['--fi', 'adds'], ['--fil=adds'], ['--coverage-openclover', $dir.'/openclover.xml'], ['--coverage-htm', $dir.'/html']] as $extra) {
+    foreach ([['--filter=adds'], ['--filter', 'adds'], ['--shard=1/1'], ['--shard', '1/1'], ['--coverage-php='.$reportFile], ['--coverage-php', $reportFile], ['--coverage-html', $dir.'/html'], ['--coverage-filter', 'src'], ['--coverage'], ['--fi', 'adds'], ['--fil=adds'], ['--coverage-openclover', $dir.'/openclover.xml'], ['--coverage-htm', $dir.'/html']] as $extra) {
         [$status, $out] = $pest(['--mutate', '--path=src', ...$extra], ['PEST_MUTATE_COVERAGE_REPORT' => $reportFile, 'PEST_MUTATE_SUITE_SECONDS' => '30']);
         $check('a run given a report and '.implode(' ', $extra).' scores the same mutants', $scored($out) === $scored($own) && $status === $ownStatus, 'exit '.var_export($status, true)."\n".$out);
         $check('a run given a report and '.implode(' ', $extra).' leaves the report unchanged', is_file($reportFile) && hash_file('sha256', $reportFile) === $hash);
