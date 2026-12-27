@@ -107,7 +107,7 @@ index fb98642..e1cc375 100644
              $this->updateResult(MutationTestResult::Timeout);
  
              Facade::instance()->emitter()->mutationTimedOut($this);
-@@ -410,6 +476,53 @@ class MutationTest
+@@ -410,6 +476,54 @@ class MutationTest
              return true;
          }
  
@@ -116,10 +116,11 @@ index fb98642..e1cc375 100644
 +        $document = new DOMDocument;
 +        $output = $this->process->getOutput().$this->process->getErrorOutput();
 +        // PHPUnit appends an event line as each one happens, so a child that ends through the code's own `exit` mid-test leaves a
-+        // `Test Prepared` line with no `Test Finished` after it, while a child that dies before any test starts leaves none.
++        // `Test Prepared` line with no `Test Finished` after it, while a child that dies before any test starts leaves none. A run given --with-telemetry puts two bracketed
++        // fields in front of each line. See UAMS-Web/patches-pest-plugin-mutate#250.
 +        $events = (string) @file_get_contents($this->reportPath.'.events');
 +        @unlink($this->reportPath.'.events');
-+        $endedMidTest = preg_match_all('/^Test Prepared \(/m', $events) > preg_match_all('/^Test Finished \(/m', $events);
++        $endedMidTest = preg_match_all('/^(?:\[[^\]]*\] ){0,2}Test Prepared \(/m', $events) > preg_match_all('/^(?:\[[^\]]*\] ){0,2}Test Finished \(/m', $events);
 +        // A child that crashes mid-test (a stack overflow, or memory exhausted by a mutant) writes no report but prints the failed test, or PHPUnit's
 +        // "Premature end of PHP process when running <test>" for a fatal error (colored, so the escapes are stripped to read it), and is a kill. So is a
 +        // fatal error that names the mutated file (code that does not compile cannot pass), and so is a child that runs past PHP's time limit or exhausts its hard memory limit, and so is a child that exits with the Windows stack-overflow status (0xC00000FD, -1073741571), which prints nothing, and so is a child that ends through the code's own exit with a test still running (the events log shows it). A child that exits 0, or fails without naming a test it ran or

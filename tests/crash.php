@@ -142,6 +142,10 @@ if (DIRECTORY_SEPARATOR === '\\') {
 $events = static fn (string $lines): string => 'foreach ($argv as $a) { if (str_starts_with($a, "--log-events-text=")) { file_put_contents(substr($a, 18), '.var_export($lines, true).'); } }';
 $started = "Test Runner Started\nTest Prepared (Tests\ExampleTest::test_it)\n";
 $expect('silent exit while a test runs (scored a kill)', 'Tested', $scored($events($started).' exit(2);'));
+// The same with `--with-telemetry` given to the run, which puts the times and the memory in front of each line. See #250.
+$telemetryStarted = "[00:00:00.041 / 00:00:00.041] [12582912 bytes] Test Runner Started\n[00:00:00.052 / 00:00:00.011] [12582912 bytes] Test Prepared (Tests\ExampleTest::test_it)\n";
+$expect('silent exit while a test runs, with telemetry (scored a kill)', 'Tested', $scored($events($telemetryStarted).' exit(2);'));
+$expect('silent exit after every test finished, with telemetry', 'Untested', $scored($events($telemetryStarted."[00:00:00.060 / 00:00:00.008] [12582912 bytes] Test Finished (Tests\ExampleTest::test_it)\n").' exit(2);'));
 // A control: the same silent exit before any test started names no test, so it stays untested.
 $expect('silent exit before any test started', 'Untested', $scored($events("Test Runner Started\nTest Suite Loaded (1 tests)\n").' exit(2);'));
 // The events file is removed as soon as it has been read, while the mutant still exists, and not left for the
