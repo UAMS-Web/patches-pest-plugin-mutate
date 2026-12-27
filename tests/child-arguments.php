@@ -70,10 +70,11 @@ foreach ([['--filter=adds'], ['--filter', 'adds'], ['--filter']] as $given) {
     $expect('a run given `'.implode(' ', $given).'` leaves the child one --filter of its own', $filters($got) === 1 && ! in_array('adds', $got, true), implode(' ', $got));
 }
 
-// The parallel runner's options, with their value as the next argument or after an equals sign.
+// --shard and the parallel runner's options, with their value as the next argument or after an equals sign.
 foreach ([
     ['--max-batch-size', '10'], ['--max-batch-size=10'], ['--max-processes', '2'], ['--max-processes=2'],
     ['--passthru-php', '-d x=1'], ['--passthru-php=-d x=1'], ['--processes', '4'], ['--processes=4'],
+    ['--shard', '1/2'], ['--shard=1/2'],
     ['--runner', 'WrapperRunner'], ['--runner=WrapperRunner'], ['--tmp-dir', 'x'], ['--tmp-dir=x'],
     ['--shard-test-distribution', 'round-robin'], ['--shard-test-distribution=round-robin'],
     ['--shard-test-distribution-seed', '1'], ['--shard-test-distribution-seed=1'],
@@ -83,8 +84,8 @@ foreach ([
     $expect('the child does not inherit `'.implode(' ', $given).'`, and keeps the path after it', array_values(array_intersect($got, $given)) === [] && in_array('tests/Unit', $got, true), implode(' ', $got));
 }
 
-// What it must keep: an option that merely starts like one dropped, a shard, a stop option and a path.
-foreach ([['--shard=1/2'], ['--stop-on-failure'], ['--mutate-more'], ['tests/Unit'], ['--min=80']] as $given) {
+// What it must keep: an option that merely starts like one dropped, a stop option and a path.
+foreach ([['--stop-on-failure'], ['--mutate-more'], ['tests/Unit'], ['--min=80']] as $given) {
     $expect('the child keeps `'.implode(' ', $given).'`', $left($given) === $given, implode(' ', $child($given)));
 }
 
