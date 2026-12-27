@@ -153,7 +153,7 @@ index 6839382..a8b8135 100644
 +
 +            $joined = strpos($argument, '=');
 +
-+            if (($joined !== false && $names(substr($argument, 0, $joined), ['--filter', '--shard'])) || str_starts_with($argument, '--coverage')) {
++            if (($joined !== false && $names(substr($argument, 0, $joined), ['--filter', '--shard'])) || str_starts_with($argument, '--coverage') || $argument === '--update-shards') {
 +                continue;
 +            }
 +

@@ -11,8 +11,8 @@
 +        // never collects coverage or spawns workers, so it needs nothing these options carry.
 +        // Measured with pest-plugin-mutate v5.0.2: each of these exits 2 in a plain run, while
 +        // -p and -v do not. --shard does not either, but Pest's shard plugin adds a --filter of its own, which PHPUnit
-+        // counts as a repeat of the child's, so the child exits non-zero although its tests pass. See
-+        // UAMS-Web/uams-statamic-archive#2926, UAMS-Web/uams-statamic-archive#2947 and UAMS-Web/patches-pest-plugin-mutate#249.
++        // counts as a repeat of the child's, so the child exits non-zero although its tests pass. With --update-shards it lists the tests again and a passing child
++        // writes .pest/shards.json with its own few classes. See UAMS-Web/uams-statamic-archive#2926, UAMS-Web/uams-statamic-archive#2947, UAMS-Web/patches-pest-plugin-mutate#249 and #257.
 +        $parallelRunnerValueOptions = [
 +            '--max-batch-size',
 +            '--max-processes',
@@ -24,7 +24,7 @@
 +            '--shard-test-distribution-seed',
 +            '--tmp-dir',
 +        ];
-+        $parallelRunnerFlags = ['--functional', '--no-test-tokens', '--verbose'];
++        $parallelRunnerFlags = ['--functional', '--no-test-tokens', '--update-shards', '--verbose'];
 +        $withoutParallelRunnerOptions = [];
 +        $skipOptionValue = false;
 +        foreach ($filteredArguments as $argument) {
