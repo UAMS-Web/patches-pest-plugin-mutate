@@ -1,0 +1,202 @@
+diff --git a/src/MutationTest.php b/src/MutationTest.php
+index 8a6f136..276d28f 100644
+--- a/src/MutationTest.php
++++ b/src/MutationTest.php
+@@ -58,8 +58,34 @@ class MutationTest
+     /** Whether a launch with the mutation on did, so no timeout is scored for this mutant. See UAMS-Web/patches-pest-plugin-mutate#204. */
+     private bool $mutatedLaunchOverran = false;
+ 
++    /** Set by a parallel run: a timeout is not scored while other children run, but held for runAlone(). */
++    public bool $holdTimeout = false;
++
++    /** Whether this mutant was about to be scored a timeout and waits for runAlone(). See UAMS-Web/patches-pest-plugin-mutate#262. */
++    public bool $heldTimeout = false;
++
++    /** Whether the child now running is the one runAlone() launched. */
++    private bool $runningAlone = false;
++
++    /** Whether a multiplier that cannot be used has been reported. */
++    private static bool $reportedMultiplier = false;
++
+     public function __construct(public readonly Mutation $mutation) {}
+ 
++    /**
++     * Runs a held mutant once more, with the mutation on, for a caller that has no other child running. Poll hasFinished()
++     * afterwards: a child that overruns again is a timeout, and one that finishes is scored as any first attempt is.
++     */
++    public function runAlone(): void
++    {
++        $this->heldTimeout = false;
++        $this->runningAlone = true;
++        $this->checkedWithoutMutation = false;
++        $this->relaunchedUnstarted = false;
++        @unlink($this->reportPath.'.events');
++        $this->launch(clone $this->process);
++    }
++
+     public function __destruct()
+     {
+         if (isset($this->process)) {
+@@ -495,7 +521,34 @@ class MutationTest
+     {
+         $limit = (int) ($initialTestSuiteDuration + max(5, $initialTestSuiteDuration * 0.2));
+ 
+-        return $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
++        $limit = $widened ? max($limit, (int) ($initialTestSuiteDuration * 3)) : $limit;
++
++        return (int) ceil($limit * self::timeoutMultiplier());
++    }
++
++    /**
++     * PEST_MUTATE_TIMEOUT_MULTIPLIER scales every mutant child's limit, for a machine slower under load than the one the
++     * suite was timed on. Unset or empty is 1. A value that is not a number of at least 1 is reported once and not used.
++     * See UAMS-Web/patches-pest-plugin-mutate#262.
++     */
++    private static function timeoutMultiplier(): float
++    {
++        $value = getenv('PEST_MUTATE_TIMEOUT_MULTIPLIER');
++
++        if ($value === false || $value === '') {
++            return 1.0;
++        }
++
++        if (is_numeric($value) && (float) $value >= 1 && is_finite((float) $value)) {
++            return (float) $value;
++        }
++
++        if (! self::$reportedMultiplier) {
++            self::$reportedMultiplier = true;
++            fwrite(STDERR, PHP_EOL.'Warning: PEST_MUTATE_TIMEOUT_MULTIPLIER is "'.$value.'", which is not a number of at least 1, so the mutant time limit is not scaled.'.PHP_EOL);
++        }
++
++        return 1.0;
+     }
+ 
+     /**
+@@ -590,6 +643,27 @@ class MutationTest
+                 return false;
+             }
+         } catch (ProcessTimedOutException) {
++            // The run alone overran too, with nothing else loading the machine. See UAMS-Web/patches-pest-plugin-mutate#262.
++            if ($this->runningAlone) {
++                @unlink($this->reportPath);
++                @unlink($this->reportPath.'.events');
++
++                // A launch that overran says nothing about the mutant (#204).
++                if ($this->mutatedLaunchOverran) {
++                    $this->updateResult(MutationTestResult::Untested);
++
++                    Facade::instance()->emitter()->mutationEscaped($this);
++                } else {
++                    $this->updateResult(MutationTestResult::Timeout);
++
++                    Facade::instance()->emitter()->mutationTimedOut($this);
++                }
++
++                $this->finish = microtime(true);
++
++                return true;
++            }
++
+             // A child that runs past its limit once is run again, and scored a timeout only when
+             // the second attempt runs past it too. A transient slowdown of the machine passes on
+             // the second attempt; a mutant that really loops times out twice. See
+@@ -659,6 +733,12 @@ class MutationTest
+                 && $document->loadXML($report, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)
+                 && $document->getElementsByTagName('testcase')->length > 0;
+ 
++            if ($passed && ! $this->mutatedLaunchOverran && $this->holdTimeout) {
++                $this->heldTimeout = true;
++
++                return true;
++            }
++
+             if ($passed && ! $this->mutatedLaunchOverran) {
+                 $this->updateResult(MutationTestResult::Timeout);
+ 
+diff --git a/src/Support/Printers/DefaultPrinter.php b/src/Support/Printers/DefaultPrinter.php
+index 2e22cda..9f1b146 100644
+--- a/src/Support/Printers/DefaultPrinter.php
++++ b/src/Support/Printers/DefaultPrinter.php
+@@ -179,7 +179,7 @@ class DefaultPrinter implements Printer
+ 
+     private function writeMutationTestSummary(MutationTest $test): void
+     {
+-        if (! in_array($test->result(), [MutationTestResult::Untested, MutationTestResult::Uncovered], true)) {
++        if (! in_array($test->result(), [MutationTestResult::Untested, MutationTestResult::Uncovered, MutationTestResult::Timeout], true)) {
+             return;
+         }
+ 
+@@ -195,6 +195,9 @@ class DefaultPrinter implements Printer
+         if ($test->result() === MutationTestResult::Untested) {
+             $color = 'red';
+             $label = 'UNTESTED';
++        } elseif ($test->result() === MutationTestResult::Timeout) {
++            $color = 'yellow';
++            $label = 'TIMEOUT';
+         } else {
+             $color = 'bright-red';
+             $label = 'UNCOVERED';
+diff --git a/src/Tester/MutationTestRunner.php b/src/Tester/MutationTestRunner.php
+index 80ca044..e0cc2b0 100644
+--- a/src/Tester/MutationTestRunner.php
++++ b/src/Tester/MutationTestRunner.php
+@@ -36,6 +36,9 @@ class MutationTestRunner implements MutationTestRunnerContract
+      */
+     private array $originalArguments;
+ 
++    /** @var array<int, MutationTest> Would-be timeouts waiting for the parallel phase to end. */
++    private array $heldTests = [];
++
+     /**
+      * @var array<int, ?MutationTest>
+      */
+@@ -342,6 +345,7 @@ class MutationTestRunner implements MutationTestRunnerContract
+         }
+ 
+         $this->runningTests = array_fill(1, $processes, null);
++        $this->heldTests = [];
+ 
+         foreach ($tests as $test) {
+             if ($this->stop) {
+@@ -357,6 +361,8 @@ class MutationTestRunner implements MutationTestRunnerContract
+             }
+ 
+             $processId = (int) array_key_first(array_filter($this->runningTests, fn (?MutationTest $process): bool => ! $process instanceof MutationTest));
++            $test->holdTimeout = true;
++
+             if ($test->start($coveredLines, $this->getConfiguration(), $this->originalArguments, $processId)) {
+                 $this->runningTests[$processId] = $test;
+             }
+@@ -365,6 +371,20 @@ class MutationTestRunner implements MutationTestRunnerContract
+         while (! $this->stop && array_filter($this->runningTests, fn (?MutationTest $process): bool => $process instanceof MutationTest) !== []) {
+             $this->checkRunningTestsHaveFinished();
+         }
++
++        // Every other child has ended, so a mutant held as a would-be timeout now runs with the machine to itself.
++        // See UAMS-Web/patches-pest-plugin-mutate#262.
++        foreach ($this->heldTests as $test) {
++            if ($this->stop) {
++                break;
++            }
++
++            $test->runAlone();
++
++            while (! $test->hasFinished()) {
++                usleep(1000); // @pest-arch-ignore-line
++            }
++        }
+     }
+ 
+     /**
+@@ -399,6 +419,10 @@ class MutationTestRunner implements MutationTestRunnerContract
+             if ($runningTest->hasFinished()) {
+                 $this->runningTests[$index] = null;
+ 
++                if ($runningTest->heldTimeout) {
++                    $this->heldTests[] = $runningTest;
++                }
++
+                 return true;
+             }
+         }
