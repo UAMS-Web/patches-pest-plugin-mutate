@@ -52,7 +52,7 @@ jobs:
           for version in 2.2.4 2.2.6; do
               if PATCHWORK_VERSION=$version bash tests/check.sh > control.log 2>&1; then cat control.log; echo "::error::tests/patchwork.php passed without the patch, with Patchwork $version"; exit 1; fi
               cat control.log
-              grep -F '17 patches applied' control.log
+              grep -F '18 patches applied' control.log
               grep '^FAIL  active wrapper' control.log
           done
       - run: bash tests/consumer.sh
