@@ -79,6 +79,10 @@
         {
           "description": "Render the unchanged original once per file contents in Mutation::create() instead of once per mutant, so generating the mutants of a large file no longer parses and pretty-prints that file again for every one of them; the mutants, their ids and their diffs are unchanged (temporary; see UAMS-Web/patches-pest-plugin-mutate#240)",
           "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-render-original-once.patch"
+        },
+        {
+          "description": "Run a mutant that is about to be scored a timeout in a --parallel run once more after every other child has ended, and score it a timeout only when it overruns then too, starting no more such runs once they have taken 600 seconds and scoring the rest timed out; list each timed-out mutant with its file, line and change after the run; and scale every mutant child's limit by PEST_MUTATE_TIMEOUT_MULTIPLIER (a number from 1 to 100, default 1) (UAMS-Web/patches-pest-plugin-mutate#262)",
+          "url": "vendor/uams-web/patches-pest-plugin-mutate/patches/pest-plugin-mutate-mutant-timeout-alone.patch"
         }
       ]
     }

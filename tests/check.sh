@@ -58,7 +58,7 @@ if [ -n "${CHECKS:-}" ] && [ -z "${CHECKS// /}" ]; then
     echo "FAIL  CHECKS names no script" >&2
     exit 1
 fi
-for script in ${CHECKS:-timeout crash patchwork retry launch-timeout constants defaults junit activation isolated unreadable coverage-report write-mutated-source filter-length child-arguments annotations wrapper-restore launch autoload-file render-original-once}; do
+for script in ${CHECKS:-timeout crash patchwork retry launch-timeout constants defaults junit activation isolated unreadable coverage-report write-mutated-source filter-length child-arguments annotations wrapper-restore launch autoload-file render-original-once alone}; do
     php -r 'require $argv[1]; exit(require $argv[2]);' "$work/vendor/autoload.php" "$root/tests/$script.php" 2>&1 || {
         status=$?
         exit "$status"

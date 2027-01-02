@@ -34,8 +34,9 @@ foreach (ClassLoader::getRegisteredLoaders() as $loader) {
     }
 }
 
-$last = '/(\$this->updateStatus\(false\);\s+)(\$this->checkTimeout\(\);\s+\}\s+\/\*\*[^\/]*?Restarts the process)/';
-$patched = preg_replace($last, '$1if (\array_shift(\LaunchClock::$overruns)) { $this->starttime -= $this->timeout + 1; } $2', (string) $source, -1, $count);
+// Anchored on the check alone: what sits before it differs between symfony/process releases (8.2.3 wrapped updateStatus() in a try).
+$last = '/(\$this->checkTimeout\(\);\s+\}\s+\/\*\*[^\/]*?Restarts the process)/';
+$patched = preg_replace($last, 'if (\array_shift(\LaunchClock::$overruns)) { $this->starttime -= $this->timeout + 1; } $1', (string) $source, -1, $count);
 
 if (class_exists(Process::class, false) || $count !== 1) {
     fwrite(STDOUT, "FAIL  could not add the clock to Symfony's Process::start()\n");
