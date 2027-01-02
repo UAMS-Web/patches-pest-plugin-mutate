@@ -45,12 +45,13 @@ $expect('2', '240', $limit('2', 100.0, false));
 $expect('1.5, short suite', '9', $limit('1.5', 1.0, false));
 $expect('below 1 is not used', '120', $limit('0.5', 100.0, false));
 $expect('a word is not used', '120', $limit('twice', 100.0, false));
+$expect('above 100 is not used', '120', $limit('1e300', 100.0, false));
 
 /**
  * How a parallel run scores one mutant whose child, counting every launch with the mutation on, sleeps past its limit for the
  * first $overruns of them and passes after that. The run without the mutation always passes.
  */
-$run = static function (int $overruns): string {
+$run = static function (int $overruns, float $budget = 600.0): string {
     $telemetry = new TelemetryRepository;
     $telemetry->initialTestSuiteDuration(0.0);
     Container::getInstance()->add(TelemetryRepository::class, $telemetry);
@@ -96,6 +97,7 @@ $run = static function (int $overruns): string {
     $test = current($suite->repository->all())->tests()[0];
 
     $runner = new MutationTestRunner;
+    $runner->aloneBudget = $budget;
     (new ReflectionProperty($runner, 'originalArguments'))->setValue($runner, [PHP_BINARY, $script]);
     (new ReflectionMethod($runner, 'runTestsInParallel'))->invoke($runner, $suite, [realpath($path) => [1 => ['\Tests\ExampleTest::test_it']]], 2);
 
@@ -110,6 +112,8 @@ $run = static function (int $overruns): string {
 // Two overruns with the other children running, then a pass alone: not a timeout.
 $expect('overruns only under load', 'Untested after 3', $run(2));
 $expect('a mutant that loops', 'Timeout after 3', $run(99));
+// No time left for a run alone: the mutant keeps the verdict it was held with, and is not run again.
+$expect('the runs alone are out of time', 'Timeout after 2', $run(99, 0.0));
 
 // A timed-out mutant is named after the run, as an untested one is; a tested one is not.
 $summary = static function (MutationTestResult $result): string {
